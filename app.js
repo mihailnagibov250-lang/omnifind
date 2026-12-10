@@ -163,16 +163,40 @@
   }
   function cardBlock(u, opts = {}) { return OFCard.block(u, { photo: tgUser().photo_url, ...opts }); }
   // маяк из символов для пустых состояний — тот же, что в загрузчиках бота
+  // маяк-мозаика для пустых экранов — те же кадры, что в загрузчиках бота (mayak/mosaic.py)
   function asciiLighthouse() {
     const A = window.OFASCII && OFASCII.lighthouse;
     if (!A) return null;
-    const pre = h("pre", { class: "ascii" });
-    const paint = (k) => {                                  // небо и маяк — янтарь, море и отражение — холодный циан
-      pre.replaceChildren(...A[k].map((line, i) => h("span", { class: i >= OFASCII.sea ? "sea" : "" }, line + "\n")));
+    const C = OFASCII.colors, S = 14, G = 2;              // клетка и зазор, как плитки эмодзи в чате
+    const W = A[0][0].length, HH = A[0].length;
+    const cv = h("canvas", { class: "mosaic" });
+    const dpr = Math.min(3, window.devicePixelRatio || 1);
+    cv.width = (W * (S + G)) * dpr; cv.height = (HH * (S + G)) * dpr;
+    cv.style.width = W * (S + G) + "px"; cv.style.height = HH * (S + G) + "px";
+    const ctx = cv.getContext("2d"); ctx.scale(dpr, dpr);
+    const tile = (x, y, fill, inset = 0, glow = 0) => {
+      ctx.save(); if (glow) { ctx.shadowColor = fill; ctx.shadowBlur = glow; }
+      ctx.fillStyle = fill; ctx.beginPath(); ctx.roundRect(x + inset, y + inset, S - inset * 2, S - inset * 2, 3); ctx.fill(); ctx.restore();
+    };
+    const paint = (k) => {
+      ctx.clearRect(0, 0, cv.width, cv.height);
+      A[k].forEach((row, r) => [...row].forEach((ch, c) => {
+        const x = c * (S + G), y = r * (S + G), dark = C["."];
+        if (ch === "w") { tile(x, y, r >= 9 ? C["~"] : dark); tile(x, y, C.w, 2.5); return; }
+        if (ch === "Y" || ch === "O" || ch === "F") { tile(x, y, C[ch], 0, ch === "F" ? 16 : 9); return; }
+        if (ch === "S") { tile(x, y, dark); ctx.fillStyle = C.S; ctx.beginPath(); ctx.moveTo(x + S / 2, y + 3); ctx.lineTo(x + S - 3, y + S - 3); ctx.lineTo(x + 3, y + S - 3); ctx.fill(); return; }
+        if (ch === "M") { tile(x, y, dark); ctx.fillStyle = C.M; ctx.beginPath(); ctx.arc(x + S / 2, y + S / 2, 5, 0, 7); ctx.fill();
+          ctx.fillStyle = dark; ctx.beginPath(); ctx.arc(x + S / 2 + 2.6, y + S / 2 - 1.6, 4.4, 0, 7); ctx.fill(); return; }
+        if (ch === "*") { tile(x, y, dark); ctx.save(); ctx.fillStyle = C["*"]; ctx.shadowColor = C["*"]; ctx.shadowBlur = 6; ctx.translate(x + S / 2, y + S / 2); ctx.beginPath();
+          for (let i = 0; i < 8; i++) { const rr = i % 2 ? 1.3 : 5, a = i * Math.PI / 4; ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); } ctx.fill(); ctx.restore(); return; }
+        if (ch === "b") { tile(x, y, C["~"]); ctx.fillStyle = "#f4f5f7"; ctx.beginPath(); ctx.moveTo(x + 7, y + 2); ctx.lineTo(x + 7, y + 9); ctx.lineTo(x + 11, y + 9); ctx.fill();
+          ctx.fillStyle = "#8a5a44"; ctx.fillRect(x + 3, y + 10, 9, 2); return; }
+        tile(x, y, C[ch] || dark);
+      }));
     };
     let k = 0; paint(0);
-    const t = setInterval(() => { if (!pre.isConnected) return clearInterval(t); k = (k + 1) % A.length; paint(k); }, 520);
-    return pre;
+    const t = setInterval(() => { if (!cv.isConnected) return clearInterval(t); k = (k + 1) % A.length; paint(k); }, 650);
+    return cv;
   }
   function stageOf(status) {
     const s = String(status || "").toLowerCase();
@@ -295,7 +319,7 @@
       v.append(steps(2, 2), h("div", { class: "mono amber" }, "ШАГ 2 / 2 · ID-КАРТА"), h("div", { class: "spacer" }),
         h("h1", null, "Ваша ID-карта"), h("div", { class: "spacer" }), wrap, grid,
         h("div", { class: "actions" }, h("button", { class: "btn green", onclick: () => send({ a: "reg", theme: reg.theme, accept: 1 },
-          ["ПРОВЕРКА ДОСТУПА", String(U.nm || "OMNIFIND").toUpperCase().slice(0, 18), "ВЫДАЧА ID", "ДОСТУП РАЗРЕШЁН"], [null, "ink", null, "green"]) }, "Получить ID", icon("arrow"))));
+          ["ПРОВЕРКА ДОСТУПА", OFCard.displayName(U.nm).toUpperCase().slice(0, 18), "ВЫДАЧА ID", "ДОСТУП РАЗРЕШЁН"], [null, "ink", null, "green"]) }, "Получить ID", icon("arrow"))));
     }
     return v;
   };
@@ -313,7 +337,7 @@
     const track = h("div", { class: "track" }, tickItems, tickItems.map((x) => x.cloneNode(true)));
     const ico = (n) => h("div", { class: "ico" }, icon(n));
     v.append(top(false),
-      h("div", { class: "hello" }, h("div", null, h("div", { class: "mono" }, greet.toUpperCase()), h("h1", { style: "margin:6px 0 12px" }, U.nm)),
+      h("div", { class: "hello" }, h("div", null, h("div", { class: "mono" }, greet.toUpperCase()), h("h1", { style: "margin:6px 0 12px" }, OFCard.displayName(U.nm))),
         h("div", { class: "when" }, U.p ? OFCard.pidDisplay(U.p) : "", h("br"), U.since ? "С " + U.since : "")),
       card.el,
       h("div", { class: "ticker" }, track),
@@ -375,7 +399,7 @@
   VIEWS.request = () => {
     const f = { desc: "", cat: "any", urg: "week", budget: "", dlv: "" };
     const cats = (DATA && DATA.cat) || [["any", "✦ Не важно — всем"]];
-    const urgs = (DATA && DATA.urg) || [["now", "⚡ Срочно"], ["week", "🗓 В течение недели"], ["calm", "🕰 Не горит"]];
+    const urgs = (DATA && DATA.urg) || [["now", "⚡ Срочно"], ["week", "🗓 За неделю"], ["calm", "🕰 Не горит"]];
     const bmin = (DATA && DATA.bmin) || 100, bmax = (DATA && DATA.bmax) || 10000000;
     const desc = h("textarea", { class: "textarea", maxlength: 1500, placeholder: "Что нужно найти? Модель, размер, цвет, город, сроки — чем подробнее, тем точнее предложения." });
     const ringFg = document.createElementNS("http://www.w3.org/2000/svg", "circle");
@@ -393,17 +417,19 @@
     (() => {
       const fill = h("div", { class: "fill" }), knob = h("div", { class: "knob" });
       const ticks = h("div", { class: "ticks" }, Array.from({ length: 11 }, () => h("i")));
-      const el = h("div", { class: "range" }, h("div", { class: "rail" }, fill), ticks, knob);
+      // пока бюджет не выбран, ползунок приглушён — как и подсказка «15 000» в поле: это пример, а не выбранная сумма
+      const el = h("div", { class: "range idle" }, h("div", { class: "rail" }, fill), ticks, knob);
       let lastStep = -1;
       const draw = () => { const k = range.value / 1000; fill.style.width = k * 100 + "%"; knob.style.left = k * 100 + "%"; };
       range.set = (v, user) => {
         range.value = Math.max(0, Math.min(1000, v)); draw();
+        el.classList.toggle("idle", !user && !String(amount.value).trim());
         const st = Math.round(range.value / 50);
         if (user && st !== lastStep) { lastStep = st; haptic("select"); }
         if (user) { const b = toBudget(range.value); amount.value = b.toLocaleString("ru-RU").replace(/ /g, " "); valid(); }
       };
       const pick = (e) => { const r = el.getBoundingClientRect(); range.set(((e.clientX - r.left) / r.width) * 1000, true); };
-      el.addEventListener("pointerdown", (e) => { el.setPointerCapture(e.pointerId); el.classList.add("active"); pick(e); });
+      el.addEventListener("pointerdown", (e) => { try { el.setPointerCapture(e.pointerId); } catch (err) { } el.classList.add("active"); pick(e); });
       el.addEventListener("pointermove", (e) => { if (el.classList.contains("active")) pick(e); });
       const up = () => { el.classList.remove("active"); haptic("light"); };
       el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up);
@@ -477,8 +503,9 @@
     const note = h("div", { class: "peek-note" });
     const apply = h("button", { class: "btn primary", disabled: true, onclick: () => send({ a: "theme", theme }, ["ОФОРМЛЕНИЕ", META.themes[theme].title, "ПРИМЕНЕНО"], [null, "ink", "green"]) }, "Применить оформление");
     const all = Object.entries(META.themes), opened = all.filter(([c]) => (U.th || []).includes(c)).length;
-    const next = all.filter(([c]) => !(U.th || []).includes(c)).sort((x, y) => x[1].unlock - y[1].unlock)[0];
-    const left = next ? Math.max(0, next[1].unlock - (U.d || 0)) : 0;
+    // ближайший закрытый стиль, до которого ещё есть путь (данные о сделках могли обновиться раньше списка стилей)
+    const next = all.filter(([c, t]) => !(U.th || []).includes(c) && (t.unlock || 0) > (U.d || 0)).sort((x, y) => x[1].unlock - y[1].unlock)[0];
+    const left = next ? next[1].unlock - (U.d || 0) : 0;
     for (const [code, t] of all) {
       const open = (U.th || []).includes(code);
       const el = themeTile(code, t, code === theme, open);
@@ -500,7 +527,7 @@
     }
     const stat = (n, label, dec = 0, pre = "") => h("div", { class: "stat" },
       h("b", null, pre, n == null ? "—" : h("span", { "data-count": n, "data-dec": dec }, "0")), h("span", null, label));
-    return h("div", null, top(true), h("div", { class: "mono amber" }, "ПРОФИЛЬ"), h("h1", { style: "margin:6px 0 14px" }, U.nm || "Профиль"),
+    return h("div", null, top(true), h("div", { class: "mono amber" }, "ПРОФИЛЬ"), h("h1", { style: "margin:6px 0 14px" }, OFCard.displayName(U.nm)),
       cb.el,
       h("div", { class: "stat-row" }, stat(U.r || 0, "заявок"), stat(U.d || 0, "сделок"), stat(U.rt, "рейтинг", 1, U.rt != null ? "★ " : "")),
       h("div", { class: "section" }, h("div", { class: "section-head" }, h("span", { class: "mono" }, "КОЛЛЕКЦИЯ СТИЛЕЙ"), h("span", { class: "mono amber" }, `${opened} / ${all.length}`)),

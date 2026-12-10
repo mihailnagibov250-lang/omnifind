@@ -10,9 +10,21 @@
     }));
     return cache.get(src);
   }
+  // шрифты для canvas грузим явно: fonts.ready не ждёт шрифты, которых ещё нет на странице,
+  // и тогда карта рисуется запасным шрифтом с засечками
+  let fontsP = null;
+  function fontsReady() {
+    if (!fontsP) fontsP = Promise.all(["700 46px Unbounded", "600 38px Unbounded", "500 17px Manrope", "600 44px Manrope",
+      "italic 600 44px Manrope", "700 14px JB"].map((f) => document.fonts.load(f).catch(() => null))).catch(() => null);
+    return fontsP;
+  }
+  function displayName(name) {
+    const n = String(name || "").trim();
+    return /[\p{L}\p{N}]/u.test(n) ? n : "Участник";
+  }
   function initials(name) {
-    const w = String(name || "").trim().split(/\s+/).filter(Boolean);
-    return ((w[0] || "?")[0] + (w[1] ? w[1][0] : "")).toUpperCase();
+    const w = displayName(name).split(/\s+/).filter((x) => /^[\p{L}\p{N}]/u.test(x));
+    return ((w[0] || "У")[0] + (w[1] ? w[1][0] : "")).toUpperCase();
   }
   function pidDisplay(pid) {
     const s = String(pid || "");
@@ -48,7 +60,7 @@
     const code = opts.theme || u.t || "beacon";
     canvas.width = L.w; canvas.height = L.h;
     const ctx = canvas.getContext("2d");
-    await document.fonts.ready.catch(() => {});
+    await fontsReady();
     const bg = await img(`cards/${code}.jpg`);
     if (bg) ctx.drawImage(bg, 0, 0, L.w, L.h); else { ctx.fillStyle = theme.outer; ctx.fillRect(0, 0, L.w, L.h); }
 
@@ -74,7 +86,7 @@
     ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
 
     // имя, статус, ID
-    const [name, size] = fitName(ctx, u.nm || "Участник", L.nameMax);
+    const [name, size] = fitName(ctx, displayName(u.nm), L.nameMax);
     ctx.fillStyle = theme.text; ctx.font = `700 ${size}px Unbounded`; ctx.fillText(name, L.name[0], L.name[1]);
     ctx.fillStyle = theme.accent; ctx.font = "600 32px Manrope"; ctx.fillText(u.s || "Участник", L.status[0], L.status[1]);
     ctx.fillStyle = theme.text; ctx.font = "600 52px Unbounded";
@@ -131,25 +143,31 @@
     const theme = meta.themes[code] || meta.themes.beacon;
     canvas.width = L.w; canvas.height = L.h;
     const ctx = canvas.getContext("2d");
-    await document.fonts.ready.catch(() => {});
+    await fontsReady();
     const bg = await img(`cards/${code}.jpg`);
-    // фон оборота — увеличенный фрагмент фактуры темы без надписей лицевой стороны
-    if (bg) ctx.drawImage(bg, bg.width * 0.54, bg.height * 0.22, bg.width * 0.42, bg.height * 0.42, 0, 0, L.w, L.h);
-    else { ctx.fillStyle = theme.outer; ctx.fillRect(0, 0, L.w, L.h); }
+    // фон оборота — фактура темы, размытая через уменьшение (ctx.filter в Safari нет) и затемнённая
+    ctx.fillStyle = theme.outer; ctx.fillRect(0, 0, L.w, L.h);
+    if (bg) {
+      const tiny = document.createElement("canvas"); tiny.width = 48; tiny.height = 26;
+      const tc = tiny.getContext("2d"); tc.imageSmoothingQuality = "high";
+      tc.save(); tc.translate(48, 0); tc.scale(-1, 1); tc.drawImage(bg, 0, 0, 48, 26); tc.restore();
+      ctx.imageSmoothingEnabled = true; ctx.imageSmoothingQuality = "high";
+      ctx.drawImage(tiny, -40, -30, L.w + 80, L.h + 60);
+    }
     const shade = ctx.createLinearGradient(0, 0, 0, L.h);
-    shade.addColorStop(0, theme.light ? "rgba(255,255,255,.55)" : "rgba(4,6,12,.72)");
-    shade.addColorStop(1, theme.light ? "rgba(255,255,255,.78)" : "rgba(4,6,12,.9)");
+    shade.addColorStop(0, theme.light ? "rgba(255,255,255,.5)" : "rgba(4,6,12,.62)");
+    shade.addColorStop(1, theme.light ? "rgba(255,255,255,.72)" : "rgba(4,6,12,.84)");
     ctx.fillStyle = shade; ctx.fillRect(0, 0, L.w, L.h);
     // гильош — защитная «роза», как на банкнотах
     guilloche(ctx, 900, 400, 210, 23, 64, 23, theme.accent, theme.light ? 0.16 : 0.11, 1);
     guilloche(ctx, 900, 400, 150, 19, 40, 19, theme.accent2, theme.light ? 0.14 : 0.09, 1);
     const ink = theme.light ? "#2a1420" : theme.text;
     // магнитная полоса
-    const mg = ctx.createLinearGradient(0, 52, 0, 150);
-    mg.addColorStop(0, "#0b0c10"); mg.addColorStop(0.5, "#16181f"); mg.addColorStop(1, "#08090c");
-    ctx.fillStyle = mg; ctx.fillRect(0, 52, L.w, 98);
-    ctx.globalAlpha = 0.07; ctx.fillStyle = "#fff";
-    for (let x = 0; x < L.w; x += 3) ctx.fillRect(x, 52, 1, 98);
+    const mg = ctx.createLinearGradient(0, 44, 0, 140);
+    mg.addColorStop(0, "#0b0c10"); mg.addColorStop(0.45, "#1a1c24"); mg.addColorStop(0.55, "#121419"); mg.addColorStop(1, "#07080b");
+    ctx.fillStyle = mg; ctx.fillRect(0, 44, L.w, 96);
+    ctx.globalAlpha = 0.05; ctx.fillStyle = "#fff";
+    for (let x = 0; x < L.w; x += 3) ctx.fillRect(x, 44, 1, 96);
     ctx.globalAlpha = 1;
     // полоса подписи с микротекстом
     const sx = 56, sy = 196, sw = 640, sh = 92;
@@ -159,7 +177,7 @@
     for (let y = sy + 12; y < sy + sh; y += 13) ctx.fillText("OMNIFIND · НАВИГАЦИЯ · ГАРАНТ · ".repeat(6), sx - (y % 40), y);
     ctx.translate(sx + 26, sy + 62); ctx.rotate(-0.035);
     ctx.fillStyle = "#1b2a6b"; ctx.font = "italic 600 44px Manrope";
-    ctx.fillText(String(u.nm || "Участник"), 0, 0);
+    ctx.fillText(displayName(u.nm), 0, 0);
     ctx.restore();
     ctx.fillStyle = theme.light ? "#2a1420" : theme.muted; ctx.font = "700 14px JB";
     spaced(ctx, "ПОДПИСЬ ВЛАДЕЛЬЦА", sx, sy + sh + 26, 2.2);
@@ -209,9 +227,9 @@
       const rx = ty + gy, ry = tx + gx;
       card.style.transform = `rotateX(${rx.toFixed(2)}deg) rotateY(${(angle + ry).toFixed(2)}deg)`;
       const a = ((angle % 360) + 360) % 360, edge = Math.abs(Math.cos(a * Math.PI / 180));
-      card.style.setProperty("--glx", `${50 + (ry + Math.sin(a * Math.PI / 180) * 30) * 2.2}%`);
-      card.style.setProperty("--gly", `${50 - rx * 3}%`);
-      card.style.setProperty("--foil", (Math.min(1, (Math.abs(ry) + Math.abs(rx)) / 14) * 0.9 + 0.1).toFixed(2));
+      const sa = Math.sin(a * Math.PI / 180);
+      card.style.setProperty("--glx", `${Math.max(0, Math.min(100, 50 + ry * 4.5 - rx * 1.5 + sa * 55)).toFixed(1)}%`);
+      card.style.setProperty("--gla", Math.min(1, (Math.abs(ry) + Math.abs(rx)) / 9 + Math.abs(sa) * 0.9).toFixed(2));
       if (shadow) shadow.style.transform = `translate(${-ry * 1.4}px, ${12 + rx * 0.8}px) scaleX(${0.2 + 0.8 * edge})`;
       const side = a > 90 && a < 270 ? 1 : 0;
       if (side !== lastSide) { lastSide = side; haptic("medium"); opts.onFlip && opts.onFlip(side); card.classList.toggle("flipped", !!side); }
@@ -228,7 +246,8 @@
     const flip = () => { target = Math.round(target / 180) * 180 + 180; kick(); };
     card.addEventListener("pointerdown", (e) => {
       drag = { x: e.clientX, y: e.clientY, a: angle, t: performance.now(), moved: false, vx: 0, lx: e.clientX, lt: performance.now() };
-      card.setPointerCapture(e.pointerId); card.classList.add("held"); haptic("soft");
+      try { card.setPointerCapture(e.pointerId); } catch (err) { /* указатель уже отпущен */ }
+      card.classList.add("held"); haptic("soft");
     });
     card.addEventListener("pointermove", (e) => {
       const r = card.getBoundingClientRect();
@@ -277,7 +296,7 @@
     const wrap = document.createElement("div"); wrap.className = "card-wrap";
     const rarity = (M().themes[opts.theme || u.t] || {}).unlock || 0;
     wrap.innerHTML = `<div class="card-shadow"></div><div class="idcard3d${rarity >= 3 ? " rare" : ""}">
-      <div class="face front"></div><div class="face back"></div></div>
+      <div class="face side-a"></div><div class="face side-b"></div></div>
       <div class="card-hint"><span>↻</span> коснитесь или потяните — карта перевернётся</div>`;
     const [ff, fb] = wrap.querySelectorAll(".face");
     ff.append(front); fb.append(back);
@@ -286,7 +305,8 @@
     const draw = (o = {}) => {
       const t = o.theme || opts.theme || u.t;
       wrap.querySelector(".idcard3d").classList.toggle("rare", ((M().themes[t] || {}).unlock || 0) >= 3);
-      return Promise.all([drawCard(front, u, { ...opts, ...o }), drawBack(back, u, { ...opts, ...o })]).then(() => wrap.classList.add("ready"));
+      return Promise.all([drawCard(front, u, { ...opts, ...o }), drawBack(back, u, { ...opts, ...o })])
+        .catch(() => {}).finally(() => wrap.classList.add("ready"));
     };
     draw();
     let ctl = null;
@@ -294,5 +314,5 @@
     return { el: wrap, draw, flip: () => ctl && ctl.flip(), front: () => ctl && ctl.front() };
   }
 
-  window.OFCard = { drawCard, drawBack, interactive, block, pidDisplay, initials };
+  window.OFCard = { drawCard, drawBack, interactive, block, pidDisplay, initials, displayName };
 })();

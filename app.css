@@ -9,7 +9,9 @@
   --ink: #eef1fa; --muted: #8a93ab; --dim: #5a6279;
   --amber: #ffc65c; --amber2: #ff9e45; --cyan: #5ce1ff; --green: #3ddc97; --red: #ff5c7a; --violet: #8a5cff;
   --r: 18px; --r2: 26px;
-  --safe-t: env(safe-area-inset-top, 0px); --safe-b: env(safe-area-inset-bottom, 0px);
+  /* отступы от выреза и «шторок»: системные и те, что Telegram (Bot API 8.0) передаёт в полноэкранном режиме */
+  --safe-t: max(env(safe-area-inset-top, 0px), calc(var(--tg-safe-area-inset-top, 0px) + var(--tg-content-safe-area-inset-top, 0px)));
+  --safe-b: max(env(safe-area-inset-bottom, 0px), var(--tg-safe-area-inset-bottom, 0px));
   --display: "Unbounded", system-ui, sans-serif; --text: "Manrope", system-ui, sans-serif; --mono: "JB", ui-monospace, monospace;
 }
 * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
@@ -99,7 +101,8 @@ h3 { font-size: 15px; font-weight: 600; }
 .tile svg { width: 24px; height: 24px; color: var(--ink); opacity: .9; }
 .tile b { display: block; font-family: var(--display); font-size: 14px; font-weight: 600; margin-top: 14px; }
 .tile span { display: block; color: var(--muted); font-size: 12px; margin-top: 2px; }
-.tile .badge { position: absolute; top: 12px; right: 12px; }
+/* значок — тоже span: возвращаем ему свои цвет, размер и центровку, которые перебивало «.tile span» */
+.tile .badge { position: absolute; top: 12px; right: 12px; display: inline-grid; margin: 0; font-size: 11px; color: #1a1205; }
 .tile.primary { border-color: rgba(255,198,92,.5); background: radial-gradient(120% 120% at 100% 0%, rgba(255,198,92,.28), rgba(255,158,69,.06) 60%, rgba(255,255,255,.02)); }
 .tile.primary svg { color: var(--amber); }
 .tile.wide { grid-column: span 2; min-height: 0; display: flex; align-items: center; gap: 14px; }
@@ -202,12 +205,17 @@ input[type=range] { width: 100%; margin-top: 14px; accent-color: var(--amber); }
 .board.big { font-size: 22px; } .board.mid { font-size: 15px; } .board.small { font-size: 12px; }
 
 /* ---------- загрузка ---------- */
-#boot { position: fixed; inset: 0; z-index: 50; display: grid; place-items: center; background: var(--bg); transition: opacity .5s ease, visibility .5s; }
+#boot { position: fixed; inset: 0; z-index: 50; display: flex; justify-content: center; align-items: stretch;
+  padding: calc(10px + var(--safe-t)) 12px calc(10px + var(--safe-b)); background: var(--bg); transition: opacity .5s ease, visibility .5s; }
 #boot.gone { opacity: 0; visibility: hidden; }
-.boot-frame { position: relative; width: min(92vw, 440px); padding: 22px 18px 18px; display: grid; justify-items: center; gap: 14px; }
+/* заставка на весь экран: статус сверху, глаз по центру свободного места, табло и полоса внизу */
+.boot-frame { position: relative; width: min(100%, 460px); height: 100%; max-height: 880px; margin: auto 0; padding: 20px 16px 16px;
+  display: flex; flex-direction: column; align-items: center; gap: 14px; }
+.boot-frame .eye { margin: auto 0; flex: 0 0 auto;
+  width: min(84vw, 380px, calc((var(--tg-viewport-stable-height, 100vh) - 290px) * .8)); }
 .corner { position: absolute; width: 20px; height: 20px; border: 2px solid var(--amber); }
-.corner.tl { top: 0; left: 0; border-right: 0; border-bottom: 0; } .corner.tr { top: 0; right: 0; border-left: 0; border-bottom: 0; }
-.corner.bl { bottom: 0; left: 0; border-right: 0; border-top: 0; } .corner.br { bottom: 0; right: 0; border-left: 0; border-top: 0; }
+.corner.c-tl { top: 0; left: 0; border-right: 0; border-bottom: 0; } .corner.c-tr { top: 0; right: 0; border-left: 0; border-bottom: 0; }
+.corner.c-bl { bottom: 0; left: 0; border-right: 0; border-top: 0; } .corner.c-br { bottom: 0; right: 0; border-left: 0; border-top: 0; }
 .boot-top, .boot-bottom { width: 100%; display: flex; justify-content: space-between; font-family: var(--mono); font-size: 10px; letter-spacing: .2em; font-weight: 700; color: var(--muted); }
 .boot-top span:first-child { color: var(--ink); }
 .eye { width: min(64vw, 280px); aspect-ratio: 72 / 90; image-rendering: auto; }
@@ -282,14 +290,14 @@ input[type=range] { width: 100%; margin-top: 14px; accent-color: var(--amber); }
   transition: transform .18s cubic-bezier(.2,.8,.2,1), border-color .2s, background .2s, box-shadow .25s; }
 .pressed { transform: scale(.965) !important; }
 .btn.pressed { transform: scale(.98) translateY(1px) !important; }
-.ripple { position: absolute; border-radius: 50%; pointer-events: none; z-index: 0;
+.ripple { position: absolute !important; margin: 0 !important; display: block; border-radius: 50%; pointer-events: none; z-index: 0 !important;
   background: radial-gradient(circle, rgba(255,255,255,.22) 0, rgba(255,255,255,.08) 40%, transparent 70%);
   transform: scale(0); animation: ripple .62s cubic-bezier(.2,.8,.2,1) forwards; }
 @keyframes ripple { to { transform: scale(1); opacity: 0; } }
-.row, .stat, .copy, .choice, .check { position: relative; overflow: hidden; }
+.row, .stat, .copy, .choice, .check, .icon-btn, .seg button, .stepper button, .chipbtn { position: relative; overflow: hidden; }
 .tile::before, .row::before, .stat::before { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .3s;
   background: radial-gradient(220px circle at var(--mx, 50%) var(--my, 50%), rgba(255,214,140,.12), transparent 65%); }
-.tile:hover::before, .row:hover::before, .stat:hover::before, .pressed::before { opacity: 1; }
+.tile:hover::before, .row:hover::before, .stat:hover::before, .tile.pressed::before, .row.pressed::before, .stat.pressed::before { opacity: 1; }
 .btn > *, .tile > *, .row > * { position: relative; z-index: 1; }
 
 /* появление блоков */
@@ -316,16 +324,21 @@ body.scrolled .top { background: rgba(5,7,13,.72); backdrop-filter: blur(16px) s
 .idcard3d.held { cursor: grabbing; }
 .idcard3d .face { position: absolute; inset: 0; border-radius: 22px; overflow: hidden; backface-visibility: hidden; -webkit-backface-visibility: hidden;
   box-shadow: 0 0 0 1px rgba(255,255,255,.09), inset 0 1px 0 rgba(255,255,255,.14); background: #0b0f1a; }
-.idcard3d .back { transform: rotateY(180deg); }
+.idcard3d .side-b { transform: rotateY(180deg); }
 .idcard3d canvas { width: 100%; height: 100%; display: block; }
 .card-wrap:not(.ready) .face::after { content: ""; position: absolute; inset: 0;
   background: linear-gradient(100deg, transparent 30%, rgba(255,255,255,.06) 50%, transparent 70%) 0 0 / 250% 100%; animation: sheen 1.4s linear infinite; }
-.glare { position: absolute; inset: 0; pointer-events: none; mix-blend-mode: soft-light; opacity: .85;
-  background: radial-gradient(70% 90% at var(--glx, 50%) var(--gly, 40%), rgba(255,255,255,.55), rgba(255,255,255,0) 60%); }
-.foil { position: absolute; inset: 0; pointer-events: none; opacity: 0; mix-blend-mode: color-dodge; transition: opacity .4s; }
-.idcard3d.rare .foil { opacity: calc(var(--foil, .2) * .55);
-  background: linear-gradient(115deg, rgba(255,107,154,.35), rgba(255,210,122,.3), rgba(125,255,179,.3), rgba(106,215,255,.35), rgba(167,139,255,.35)) 0 0 / 300% 300%;
-  background-position: var(--glx, 50%) var(--gly, 50%); }
+/* глянец: узкая диагональная полоса света, видна только когда карту наклоняют или переворачивают.
+   Без mix-blend-mode — в 3D-сцене WebKit (iOS) режимы наложения мерцают и пропадают */
+.glare { position: absolute; inset: 0; pointer-events: none; opacity: var(--gla, 0); transition: opacity .3s ease;
+  background: linear-gradient(112deg, rgba(255,255,255,0) 38%, rgba(255,255,255,.07) 44%, rgba(255,255,255,.2) 49%,
+    rgba(255,255,255,.07) 54%, rgba(255,255,255,0) 60%) no-repeat;
+  background-size: 300% 100%; background-position: var(--glx, 50%) 0; }
+.foil { position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .3s ease; }
+.idcard3d.rare .foil { opacity: calc(var(--gla, 0) * .5);
+  background: linear-gradient(112deg, rgba(255,107,154,0) 30%, rgba(255,107,154,.14) 38%, rgba(255,210,122,.14) 44%,
+    rgba(125,255,179,.13) 50%, rgba(106,215,255,.14) 56%, rgba(167,139,255,.14) 62%, rgba(167,139,255,0) 70%) no-repeat;
+  background-size: 300% 100%; background-position: var(--glx, 50%) 0; }
 .card-shadow { position: absolute; left: 8%; right: 8%; bottom: 8px; height: 26px; border-radius: 50%; pointer-events: none;
   background: radial-gradient(closest-side, rgba(0,0,0,.75), rgba(0,0,0,0)); filter: blur(8px); transition: transform .08s linear; }
 .card-hint { position: absolute; left: 0; right: 0; bottom: 0; text-align: center; font-family: var(--mono); font-size: 9.5px; letter-spacing: .16em;
@@ -367,9 +380,7 @@ body.scrolled .top { background: rgba(5,7,13,.72); backdrop-filter: blur(16px) s
   box-shadow: 0 0 0 0 rgba(92,225,255,.6); vertical-align: middle; }
 
 /* ---------- пустые состояния: маяк из символов ---------- */
-.empty pre.ascii { margin: 0 auto 12px; font-family: var(--mono); font-size: 10px; line-height: 1.12; color: rgba(255,206,120,.82); text-align: left;
-  display: inline-block; white-space: pre; text-shadow: 0 0 10px rgba(255,198,92,.35); }
-.empty pre.ascii .sea { color: rgba(106,215,255,.5); text-shadow: 0 0 8px rgba(106,215,255,.25); }
+.empty canvas.mosaic { display: block; margin: 2px auto 14px; border-radius: 10px; }
 
 /* ---------- форма заявки ---------- */
 .range { position: relative; height: 34px; margin-top: 8px; touch-action: none; }
@@ -379,6 +390,8 @@ body.scrolled .top { background: rgba(5,7,13,.72); backdrop-filter: blur(16px) s
 .range .ticks i { width: 1px; height: 5px; background: var(--line2); }
 .range .knob { position: absolute; top: 5px; width: 24px; height: 24px; margin-left: -12px; border-radius: 50%; background: #fff3dc;
   box-shadow: 0 0 0 5px rgba(255,198,92,.18), 0 4px 14px rgba(0,0,0,.6), inset 0 -2px 0 rgba(0,0,0,.15); transition: box-shadow .2s, transform .15s; }
+.range.idle .fill { opacity: .3; box-shadow: none; } .range.idle .knob { opacity: .55; }
+.range .fill, .range .knob { transition: opacity .25s; }
 .range.active .knob { transform: scale(1.12); box-shadow: 0 0 0 9px rgba(255,198,92,.2), 0 6px 18px rgba(0,0,0,.6); }
 .seg { position: relative; }
 .seg .pill-bg { position: absolute; top: 4px; bottom: 4px; border-radius: 10px; background: var(--panel2); box-shadow: inset 0 0 0 1px rgba(255,198,92,.35), 0 6px 16px -8px rgba(255,198,92,.5);

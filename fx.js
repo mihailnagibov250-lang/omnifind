@@ -21,7 +21,7 @@
     if (!el || el.disabled) return;
     el.classList.add("pressed");
     if (!el.dataset.noHaptic) buzz("soft");
-    if (reduce) return;
+    if (reduce || el.matches(".back")) return;                 // «Назад» — текстовая ссылка, волна ей не нужна
     const r = el.getBoundingClientRect();
     const size = Math.max(r.width, r.height) * 2.2;
     const w = document.createElement("span");
@@ -51,6 +51,7 @@
       const el = en.target;
       el.classList.add("in");
       io.unobserve(el);
+      settle(el);
       if (el.dataset.count != null) countUp(el);
       el.querySelectorAll("[data-count]").forEach(countUp);
     }
@@ -69,14 +70,22 @@
     requestAnimationFrame(step);
   }
 
+  // когда блок проявился, снимаем служебные классы: иначе переход появления (с задержкой по порядку)
+  // навсегда подменяет собственные переходы плитки, и нажатие на нижние плитки отзывается с опозданием
+  function settle(el) {
+    const d = parseFloat(el.style.getPropertyValue("--d")) || 0;
+    setTimeout(() => { el.classList.remove("reveal", "in"); el.style.removeProperty("--d"); }, d + 700);
+  }
+
   function reveal(root) {
     const items = root.querySelectorAll(".reveal, .tile, .row, .section, .stat, .rule-item, .theme, .panel");
     let i = 0;
     items.forEach((el) => {
-      if (el.classList.contains("in")) return;
+      if (el._shown) return;
+      el._shown = true;
       el.classList.add("reveal");
       el.style.setProperty("--d", `${Math.min(i++, 14) * 45}ms`);
-      if (io && !reduce) io.observe(el); else { el.classList.add("in"); if (el.dataset.count != null) countUp(el); }
+      if (io && !reduce) io.observe(el); else { el.classList.add("in"); settle(el); if (el.dataset.count != null) countUp(el); }
     });
     root.querySelectorAll("[data-count]").forEach((el) => { if (!io || reduce) countUp(el); });
   }
