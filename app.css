@@ -58,7 +58,7 @@ h3 { font-size: 15px; font-weight: 600; }
 .brand .logo { width: 34px; height: 34px; border-radius: 11px; display: grid; place-items: center;
   background: radial-gradient(circle at 50% 30%, rgba(255,198,92,.35), rgba(255,198,92,.05) 70%); border: 1px solid rgba(255,198,92,.35); }
 .brand b { font-family: var(--display); font-size: 15px; letter-spacing: .28em; font-weight: 700; }
-.brand small { display: block; font-family: var(--mono); font-size: 9px; letter-spacing: .24em; color: var(--muted); margin-top: 1px; }
+.brand small { display: block; white-space: nowrap; font-family: var(--mono); font-size: 9px; letter-spacing: .24em; color: var(--muted); margin-top: 1px; }
 .pill { display: inline-flex; align-items: center; gap: 8px; padding: 7px 11px; border-radius: 999px; border: 1px solid var(--line);
   background: var(--panel); font-family: var(--mono); font-size: 10px; letter-spacing: .14em; font-weight: 700; white-space: nowrap; }
 .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--green); box-shadow: 0 0 0 0 rgba(61,220,151,.6); animation: pulse 1.8s infinite; }
@@ -275,3 +275,147 @@ input[type=range] { width: 100%; margin-top: 14px; accent-color: var(--amber); }
 /* живой счётчик сети: мягкая вспышка при смене числа */
 .tick { animation: netTick .6s ease; }
 @keyframes netTick { 0% { color: var(--green); text-shadow: 0 0 12px rgba(61,220,151,.7); } 100% { text-shadow: none; } }
+
+/* ================= v10: тактильность и детали ================= */
+/* касание: вдавливание, волна, подсветка под пальцем */
+.btn, .tile, .row, .choice, .theme, .seg button, .stepper button, .check, .copy, .stat, .chipbtn {
+  transition: transform .18s cubic-bezier(.2,.8,.2,1), border-color .2s, background .2s, box-shadow .25s; }
+.pressed { transform: scale(.965) !important; }
+.btn.pressed { transform: scale(.98) translateY(1px) !important; }
+.ripple { position: absolute; border-radius: 50%; pointer-events: none; z-index: 0;
+  background: radial-gradient(circle, rgba(255,255,255,.22) 0, rgba(255,255,255,.08) 40%, transparent 70%);
+  transform: scale(0); animation: ripple .62s cubic-bezier(.2,.8,.2,1) forwards; }
+@keyframes ripple { to { transform: scale(1); opacity: 0; } }
+.row, .stat, .copy, .choice, .check { position: relative; overflow: hidden; }
+.tile::before, .row::before, .stat::before { content: ""; position: absolute; inset: 0; pointer-events: none; opacity: 0; transition: opacity .3s;
+  background: radial-gradient(220px circle at var(--mx, 50%) var(--my, 50%), rgba(255,214,140,.12), transparent 65%); }
+.tile:hover::before, .row:hover::before, .stat:hover::before, .pressed::before { opacity: 1; }
+.btn > *, .tile > *, .row > * { position: relative; z-index: 1; }
+
+/* появление блоков */
+.reveal { opacity: 0; transform: translateY(14px) scale(.985); transition: opacity .55s ease var(--d, 0ms), transform .6s cubic-bezier(.2,.8,.2,1) var(--d, 0ms); }
+.reveal.in { opacity: 1; transform: none; }
+
+/* липкая шапка-стекло */
+.top { position: sticky; top: 0; z-index: 20; margin: calc(-14px - var(--safe-t)) -16px 16px; padding: calc(12px + var(--safe-t)) 16px 12px;
+  transition: background .3s, box-shadow .3s, backdrop-filter .3s; }
+body.scrolled .top { background: rgba(5,7,13,.72); backdrop-filter: blur(16px) saturate(1.4); -webkit-backdrop-filter: blur(16px) saturate(1.4);
+  box-shadow: 0 1px 0 var(--line), 0 12px 30px -18px rgba(0,0,0,.9); }
+.clock { font-family: var(--mono); font-size: 10px; letter-spacing: .18em; color: var(--dim); font-weight: 700; margin-left: 6px; }
+
+/* фон: медленный луч маяка проходит по сцене */
+#fx .sweep { position: absolute; inset: -40%; opacity: .55; pointer-events: none;
+  background: conic-gradient(from 200deg at 92% 4%, transparent 0deg, rgba(255,198,92,.08) 6deg, rgba(255,198,92,.015) 16deg, transparent 22deg);
+  animation: sweep 14s ease-in-out infinite alternate; transform-origin: 92% 4%; }
+@keyframes sweep { from { transform: rotate(-14deg); } to { transform: rotate(18deg); } }
+
+/* ---------- ID-карта v2: две стороны, физика, блик, фольга ---------- */
+.card-wrap { perspective: 1400px; margin: 6px 0 2px; position: relative; padding-bottom: 26px; touch-action: pan-y; user-select: none; -webkit-user-select: none; }
+.idcard3d { position: relative; width: 100%; aspect-ratio: 1200 / 640; transform-style: preserve-3d; will-change: transform; cursor: grab; }
+.card-wrap { animation: cardIn .9s cubic-bezier(.2,.8,.2,1) both; }   /* анимация на обёртке: transform карты остаётся за физикой */
+.idcard3d.held { cursor: grabbing; }
+.idcard3d .face { position: absolute; inset: 0; border-radius: 22px; overflow: hidden; backface-visibility: hidden; -webkit-backface-visibility: hidden;
+  box-shadow: 0 0 0 1px rgba(255,255,255,.09), inset 0 1px 0 rgba(255,255,255,.14); background: #0b0f1a; }
+.idcard3d .back { transform: rotateY(180deg); }
+.idcard3d canvas { width: 100%; height: 100%; display: block; }
+.card-wrap:not(.ready) .face::after { content: ""; position: absolute; inset: 0;
+  background: linear-gradient(100deg, transparent 30%, rgba(255,255,255,.06) 50%, transparent 70%) 0 0 / 250% 100%; animation: sheen 1.4s linear infinite; }
+.glare { position: absolute; inset: 0; pointer-events: none; mix-blend-mode: soft-light; opacity: .85;
+  background: radial-gradient(70% 90% at var(--glx, 50%) var(--gly, 40%), rgba(255,255,255,.55), rgba(255,255,255,0) 60%); }
+.foil { position: absolute; inset: 0; pointer-events: none; opacity: 0; mix-blend-mode: color-dodge; transition: opacity .4s; }
+.idcard3d.rare .foil { opacity: calc(var(--foil, .2) * .55);
+  background: linear-gradient(115deg, rgba(255,107,154,.35), rgba(255,210,122,.3), rgba(125,255,179,.3), rgba(106,215,255,.35), rgba(167,139,255,.35)) 0 0 / 300% 300%;
+  background-position: var(--glx, 50%) var(--gly, 50%); }
+.card-shadow { position: absolute; left: 8%; right: 8%; bottom: 8px; height: 26px; border-radius: 50%; pointer-events: none;
+  background: radial-gradient(closest-side, rgba(0,0,0,.75), rgba(0,0,0,0)); filter: blur(8px); transition: transform .08s linear; }
+.card-hint { position: absolute; left: 0; right: 0; bottom: 0; text-align: center; font-family: var(--mono); font-size: 9.5px; letter-spacing: .16em;
+  text-transform: uppercase; color: var(--dim); font-weight: 700; transition: opacity .5s, transform .5s; }
+.card-hint span { display: inline-block; color: var(--amber); animation: spin 3s ease-in-out infinite; }
+.card-hint.gone { opacity: 0; transform: translateY(4px); }
+@keyframes spin { 0%, 70% { transform: rotate(0); } 100% { transform: rotate(360deg); } }
+
+/* ---------- приветствие и бегущая строка ---------- */
+.hello { display: flex; justify-content: space-between; align-items: flex-end; gap: 12px; }
+.hello .when { font-family: var(--mono); font-size: 10px; letter-spacing: .18em; color: var(--muted); font-weight: 700; text-align: right; }
+.ticker { position: relative; overflow: hidden; margin: 14px -16px 0; border-top: 1px solid var(--line); border-bottom: 1px solid var(--line);
+  background: rgba(255,255,255,.02); mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent); }
+.ticker .track { display: inline-flex; gap: 28px; padding: 9px 0; white-space: nowrap; animation: ticker 28s linear infinite;
+  font-family: var(--mono); font-size: 10px; letter-spacing: .2em; font-weight: 700; color: var(--muted); }
+.ticker b { color: var(--amber); font-weight: 800; } .ticker i { font-style: normal; color: var(--green); }
+@keyframes ticker { from { transform: translateX(0); } to { transform: translateX(-50%); } }
+
+/* ---------- плитки v2 ---------- */
+.tile .big { position: absolute; right: 14px; bottom: 12px; font-family: var(--display); font-size: 30px; font-weight: 700; line-height: 1; color: rgba(255,255,255,.12); }
+.tile.primary .radar { position: absolute; right: -36px; top: -36px; width: 140px; height: 140px; border-radius: 50%; pointer-events: none;
+  background: conic-gradient(from 0deg, rgba(255,198,92,.0) 0deg, rgba(255,198,92,.28) 40deg, rgba(255,198,92,0) 42deg),
+    repeating-radial-gradient(circle, rgba(255,198,92,.16) 0 1px, transparent 1px 22px);
+  animation: radar 3.2s linear infinite; mask-image: radial-gradient(circle, #000 60%, transparent 71%); }
+@keyframes radar { to { transform: rotate(360deg); } }
+.tile .ico { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: rgba(255,255,255,.05);
+  border: 1px solid var(--line); }
+.tile.primary .ico { background: rgba(255,198,92,.14); border-color: rgba(255,198,92,.35); box-shadow: 0 0 24px -6px rgba(255,198,92,.6); }
+
+/* ---------- мини-трек сделки ---------- */
+.track5 { display: flex; align-items: center; gap: 0; margin-top: 7px; }
+.track5 i { width: 7px; height: 7px; border-radius: 50%; border: 1.5px solid var(--line2); flex: 0 0 auto; }
+.track5 i.on { background: var(--amber); border-color: var(--amber); box-shadow: 0 0 8px rgba(255,198,92,.6); }
+.track5 i.cur { background: transparent; border-color: var(--amber); box-shadow: 0 0 0 3px rgba(255,198,92,.18); animation: pulseAmber 1.6s infinite; }
+.track5 s { flex: 1; height: 1.5px; background: var(--line2); text-decoration: none; }
+.track5 s.on { background: linear-gradient(90deg, var(--amber), var(--amber2)); }
+@keyframes pulseAmber { 50% { box-shadow: 0 0 0 6px rgba(255,198,92,0); } }
+.live-dot { display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--cyan); margin-right: 6px; animation: pulse 1.6s infinite;
+  box-shadow: 0 0 0 0 rgba(92,225,255,.6); vertical-align: middle; }
+
+/* ---------- пустые состояния: маяк из символов ---------- */
+.empty pre.ascii { margin: 0 auto 12px; font-family: var(--mono); font-size: 10px; line-height: 1.12; color: rgba(255,206,120,.82); text-align: left;
+  display: inline-block; white-space: pre; text-shadow: 0 0 10px rgba(255,198,92,.35); }
+.empty pre.ascii .sea { color: rgba(106,215,255,.5); text-shadow: 0 0 8px rgba(106,215,255,.25); }
+
+/* ---------- форма заявки ---------- */
+.range { position: relative; height: 34px; margin-top: 8px; touch-action: none; }
+.range .rail { position: absolute; left: 0; right: 0; top: 15px; height: 4px; border-radius: 2px; background: rgba(255,255,255,.08); overflow: hidden; }
+.range .fill { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(90deg, var(--amber2), var(--amber)); box-shadow: 0 0 12px rgba(255,198,92,.6); }
+.range .ticks { position: absolute; left: 0; right: 0; top: 24px; display: flex; justify-content: space-between; }
+.range .ticks i { width: 1px; height: 5px; background: var(--line2); }
+.range .knob { position: absolute; top: 5px; width: 24px; height: 24px; margin-left: -12px; border-radius: 50%; background: #fff3dc;
+  box-shadow: 0 0 0 5px rgba(255,198,92,.18), 0 4px 14px rgba(0,0,0,.6), inset 0 -2px 0 rgba(0,0,0,.15); transition: box-shadow .2s, transform .15s; }
+.range.active .knob { transform: scale(1.12); box-shadow: 0 0 0 9px rgba(255,198,92,.2), 0 6px 18px rgba(0,0,0,.6); }
+.seg { position: relative; }
+.seg .pill-bg { position: absolute; top: 4px; bottom: 4px; border-radius: 10px; background: var(--panel2); box-shadow: inset 0 0 0 1px rgba(255,198,92,.35), 0 6px 16px -8px rgba(255,198,92,.5);
+  transition: left .35s cubic-bezier(.2,.8,.2,1), width .35s cubic-bezier(.2,.8,.2,1); }
+.seg button { position: relative; z-index: 1; } .seg button.on { background: none; box-shadow: none; color: #ffe3ad; }
+.counter-ring { width: 18px; height: 18px; transform: rotate(-90deg); vertical-align: middle; margin-left: 6px; }
+.counter-ring circle { fill: none; stroke-width: 3; } .counter-ring .bg { stroke: rgba(255,255,255,.1); } .counter-ring .fg { stroke: var(--amber); transition: stroke-dashoffset .2s; }
+.textarea { transition: border-color .2s, box-shadow .2s, min-height .2s; }
+
+/* ---------- оформление карты: редкость, прогресс, примерка ---------- */
+.theme { transition: transform .2s, box-shadow .25s, border-color .2s; }
+.theme[data-r="1"] { box-shadow: inset 0 0 0 1px rgba(92,225,255,.5); }
+.theme[data-r="3"] { box-shadow: inset 0 0 0 1px rgba(167,139,255,.6); }
+.theme[data-r="5"] { box-shadow: inset 0 0 0 1px rgba(255,198,92,.7); }
+.theme[data-r="10"] { box-shadow: inset 0 0 0 1px rgba(255,255,255,.6), 0 0 18px -6px rgba(167,139,255,.8); }
+.theme[data-r="10"]::before { content: ""; position: absolute; inset: 0; pointer-events: none; z-index: 1; border-radius: 10px; padding: 1.5px;
+  background: conic-gradient(from var(--a, 0deg), #ff6b9a, #ffd27a, #7dffb3, #6ad7ff, #a78bff, #ff6b9a);
+  -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0); -webkit-mask-composite: xor; mask-composite: exclude; animation: hue 4s linear infinite; }
+@property --a { syntax: "<angle>"; inherits: false; initial-value: 0deg; }
+@keyframes hue { to { --a: 360deg; } }
+.theme.on { transform: translateY(-2px); }
+.theme.peek { border-color: var(--line2); box-shadow: 0 0 0 3px rgba(255,255,255,.12); }
+.theme .prog { position: absolute; left: 8px; right: 8px; bottom: 6px; height: 3px; border-radius: 2px; background: rgba(255,255,255,.15); z-index: 2; overflow: hidden; }
+.theme .prog b { display: block; height: 100%; background: var(--amber); }
+.collection { display: flex; align-items: center; gap: 12px; margin-top: 4px; }
+.collection .bar { flex: 1; height: 6px; border-radius: 3px; background: rgba(255,255,255,.07); overflow: hidden; }
+.collection .bar b { display: block; height: 100%; border-radius: 3px; background: linear-gradient(90deg, #6ad7ff, #a78bff, #ffd27a); }
+.peek-note { margin-top: 10px; padding: 10px 12px; border-radius: 12px; border: 1px dashed rgba(255,198,92,.45); color: #ffe3ad; font-size: 12.5px;
+  background: rgba(255,198,92,.06); display: none; }
+.peek-note.on { display: block; animation: fade .3s ease both; }
+
+/* тост с иконкой */
+#toast { display: flex; align-items: center; gap: 8px; }
+#toast.err { border-color: rgba(255,92,122,.5); } #toast.ok { border-color: rgba(61,220,151,.5); }
+
+/* направление перехода между экранами */
+.view.fwd { animation: viewFwd .42s cubic-bezier(.2,.8,.2,1) both; }
+.view.bwd { animation: viewBwd .42s cubic-bezier(.2,.8,.2,1) both; }
+@keyframes viewFwd { from { opacity: 0; transform: translateX(28px); filter: blur(4px); } to { opacity: 1; transform: none; filter: none; } }
+@keyframes viewBwd { from { opacity: 0; transform: translateX(-28px); filter: blur(4px); } to { opacity: 1; transform: none; filter: none; } }

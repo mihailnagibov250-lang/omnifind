@@ -78,17 +78,21 @@
   function plural(n, a, b, c) { n = Math.abs(n) % 100; const d = n % 10; if (n > 10 && n < 20) return c; if (d > 1 && d < 5) return b; if (d === 1) return a; return c; }
   const sleep = (ms) => new Promise(r => setTimeout(r, ms));
   function haptic(kind = "light") {
-    try { if (["success", "error", "warning"].includes(kind)) tg.HapticFeedback.notificationOccurred(kind); else tg.HapticFeedback.impactOccurred(kind); } catch (e) { /* вне Telegram */ }
+    try {
+      if (kind === "select") tg.HapticFeedback.selectionChanged();
+      else if (["success", "error", "warning"].includes(kind)) tg.HapticFeedback.notificationOccurred(kind);
+      else tg.HapticFeedback.impactOccurred(kind);
+    } catch (e) { /* вне Telegram */ }
   }
   let toastTimer;
-  function toast(text) {
-    const t = document.getElementById("toast"); t.textContent = text; t.classList.add("on");
-    clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("on"), 2200);
+  function toast(text, kind = "") {
+    const t = document.getElementById("toast"); t.textContent = text; t.className = "on " + kind;
+    clearTimeout(toastTimer); toastTimer = setTimeout(() => t.classList.remove("on"), 2400);
   }
   async function copy(text, label = "Скопировано") {
     try { await navigator.clipboard.writeText(text); }
     catch (e) { const a = h("textarea", { style: "position:fixed;opacity:0" }); a.value = text; document.body.append(a); a.select(); document.execCommand("copy"); a.remove(); }
-    haptic("success"); toast("✓ " + label);
+    haptic("success"); toast("✓ " + label, "ok");
   }
   function hue(s) { let x = 0; for (const c of String(s)) x = (x * 31 + c.charCodeAt(0)) >>> 0; return x % 360; }
   function ava(name) {
@@ -127,18 +131,20 @@
   const app = document.getElementById("app");
   const stack = [];
   let current = null;
-  function render(name, params, push = true) {
+  function render(name, params, push = true, dir = "") {
     if (push && current) stack.push(current);
     current = { name, params };
     app.innerHTML = "";
     const view = VIEWS[name](params || {});
     view.classList.add("view");
+    if (dir) view.classList.add(dir);
     app.append(view);
     window.scrollTo(0, 0);
+    if (window.OFFX) OFFX.reveal(view);
     try { stack.length ? tg.BackButton.show() : tg.BackButton.hide(); } catch (e) { }
   }
-  function go(name, params) { haptic("light"); render(name, params, true); }
-  function back() { const prev = stack.pop(); if (prev) { haptic("light"); render(prev.name, prev.params, false); } }
+  function go(name, params) { haptic("light"); render(name, params, true, "fwd"); }
+  function back() { const prev = stack.pop(); if (prev) { haptic("light"); render(prev.name, prev.params, false, "bwd"); } }
 
   // ---------- общие блоки ----------
   function top(withBack) {
@@ -146,15 +152,41 @@
     return h("div", { class: "top" },
       withBack ? h("button", { class: "back", onclick: back }, icon("back"), "НАЗАД")
         : h("div", { class: "brand" }, h("div", { class: "logo" }, svg(I.eye, 'style="width:18px;height:18px;color:#ffc65c"')),
-          h("div", null, h("b", null, "OMNIFIND"), h("small", null, "НАВИГАЦИЯ · ГАРАНТ"))),
+          h("div", null, h("b", null, "OMNIFIND"), h("small", null, "НАВИГАЦИЯ · ГАРАНТ", clockEl()))),
       net ? h("div", { class: "pill" }, h("i", { class: "dot" }), netText(h("span"), "СЕТЬ · {n}")) : h("div", { class: "pill" }, h("i", { class: "dot amber" }), "OF·NAV·07"));
   }
-  function cardBlock(u, opts = {}) {
-    const canvas = h("canvas");
-    const wrap = h("div", { class: "card-wrap" }, h("div", { class: "idcard" }, canvas, h("div", { class: "sheen" })));
-    OFCard.drawCard(canvas, u, { photo: tgUser().photo_url, ...opts });
-    setTimeout(() => OFCard.tilt(wrap), 50);
-    return wrap;
+  function clockEl() {
+    const el = h("span", { class: "clock" });
+    const upd = () => { el.textContent = new Date().toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" }); };
+    upd(); const t = setInterval(() => { if (!el.isConnected) clearInterval(t); else upd(); }, 15000);
+    return el;
+  }
+  function cardBlock(u, opts = {}) { return OFCard.block(u, { photo: tgUser().photo_url, ...opts }); }
+  // маяк из символов для пустых состояний — тот же, что в загрузчиках бота
+  function asciiLighthouse() {
+    const A = window.OFASCII && OFASCII.lighthouse;
+    if (!A) return null;
+    const pre = h("pre", { class: "ascii" });
+    const paint = (k) => {                                  // небо и маяк — янтарь, море и отражение — холодный циан
+      pre.replaceChildren(...A[k].map((line, i) => h("span", { class: i >= OFASCII.sea ? "sea" : "" }, line + "\n")));
+    };
+    let k = 0; paint(0);
+    const t = setInterval(() => { if (!pre.isConnected) return clearInterval(t); k = (k + 1) % A.length; paint(k); }, 520);
+    return pre;
+  }
+  function stageOf(status) {
+    const s = String(status || "").toLowerCase();
+    if (s.includes("спор")) return 3;
+    if (s.includes("заверш") || s.includes("готов")) return 5;
+    if (s.includes("выполн") || s.includes("отправ") || s.includes("получ")) return 4;
+    if (s.includes("оплач") || s.includes("гарант")) return 3;
+    if (s.includes("счёт") || s.includes("счет")) return 2;
+    return 1;
+  }
+  function track5(n) {
+    const w = h("div", { class: "track5" });
+    for (let i = 1; i <= 5; i++) { w.append(h("i", { class: i < n ? "on" : i === n ? "cur" : "" })); if (i < 5) w.append(h("s", { class: i < n ? "on" : "" })); }
+    return w;
   }
   function steps(n, total) { return h("div", { class: "steps" }, Array.from({ length: total }, (_, i) => h("i", { class: i < n ? "on" : "" }))); }
 
@@ -247,20 +279,19 @@
           item("ban", "Без запрещённого", "Заявки проверяются. За нарушения доступ ограничивается.")),
         h("div", { class: "field" }, check), h("div", { class: "actions" }, next));
     } else {
-      const canvas = h("canvas");
-      const wrap = h("div", { class: "card-wrap" }, h("div", { class: "idcard" }, canvas, h("div", { class: "sheen" })));
-      const draw = () => OFCard.drawCard(canvas, U, { theme: reg.theme, photo: tgUser().photo_url, idText: U.p ? null : "OF ··· ···" });
+      const cb = OFCard.block(U, { theme: reg.theme, photo: tgUser().photo_url, idText: U.p ? null : "OF ··· ···" });
+      const wrap = cb.el;
+      const draw = () => { cb.front(); return cb.draw({ theme: reg.theme }); };
       const grid = h("div", { class: "themes" });
       for (const [code, t] of Object.entries(META.themes)) {
         const open = (U.th || []).includes(code);
         const el = themeTile(code, t, code === reg.theme, open);
         el.onclick = () => {
-          if (!open) { haptic("warning"); toast(`«${t.title}» · ${t.rarity} — откроется после ${t.unlock} ${plural(t.unlock, "сделки", "сделок", "сделок")}`); return; }
-          reg.theme = code; grid.querySelectorAll(".theme").forEach(x => x.classList.remove("on")); el.classList.add("on"); draw(); haptic("light");
+          if (!open) { haptic("warning"); toast(`«${t.title}» · ${t.rarity} — откроется после ${t.unlock} ${plural(t.unlock, "сделки", "сделок", "сделок")}`, "err"); return; }
+          reg.theme = code; grid.querySelectorAll(".theme").forEach(x => x.classList.remove("on")); el.classList.add("on"); draw(); haptic("select");
         };
         grid.append(el);
       }
-      draw(); setTimeout(() => OFCard.tilt(wrap), 50);
       v.append(steps(2, 2), h("div", { class: "mono amber" }, "ШАГ 2 / 2 · ID-КАРТА"), h("div", { class: "spacer" }),
         h("h1", null, "Ваша ID-карта"), h("div", { class: "spacer" }), wrap, grid,
         h("div", { class: "actions" }, h("button", { class: "btn green", onclick: () => send({ a: "reg", theme: reg.theme, accept: 1 },
@@ -274,17 +305,25 @@
     const v = h("div");
     const deals = (DATA && DATA.dl) || [], reqs = (DATA && DATA.q) || [];
     const unread = deals.reduce((s, d) => s + (d[5] || 0), 0);
+    const hr = new Date().getHours();
+    const greet = hr < 5 ? "Доброй ночи" : hr < 12 ? "Доброе утро" : hr < 18 ? "Добрый день" : hr < 23 ? "Добрый вечер" : "Доброй ночи";
+    const card = cardBlock(U);
+    const tickItems = [h("span", null, h("i", null, "●"), " ГАРАНТ АКТИВЕН"), h("span", null, "ОПЛАТА ", h("b", null, "₽ · USDT · TON · BTC")),
+      h("span", null, "КОНТАКТЫ СКРЫТЫ"), netNow() ? h("span", null, netText(h("span"), "СЕТЬ {n}")) : null, h("span", null, "ВЫ ВЫБИРАЕТЕ ЛУЧШЕЕ ПРЕДЛОЖЕНИЕ")].filter(Boolean);
+    const track = h("div", { class: "track" }, tickItems, tickItems.map((x) => x.cloneNode(true)));
+    const ico = (n) => h("div", { class: "ico" }, icon(n));
     v.append(top(false),
-      h("div", { class: "mono" }, "С ВОЗВРАЩЕНИЕМ"),
-      h("h1", { style: "margin:6px 0 14px" }, U.nm),
-      cardBlock(U),
+      h("div", { class: "hello" }, h("div", null, h("div", { class: "mono" }, greet.toUpperCase()), h("h1", { style: "margin:6px 0 12px" }, U.nm)),
+        h("div", { class: "when" }, U.p ? OFCard.pidDisplay(U.p) : "", h("br"), U.since ? "С " + U.since : "")),
+      card.el,
+      h("div", { class: "ticker" }, track),
       h("div", { class: "tiles" },
-        h("button", { class: "tile primary", onclick: () => go("request") }, icon("beam"), h("b", null, "Найти"), h("span", null, "новая заявка")),
-        h("button", { class: "tile", onclick: () => go("requests") }, icon("list"), h("b", null, "Заявки"), h("span", null, `${reqs.length} в работе`),
-          reqs.length ? h("span", { class: "badge muted" }, reqs.length) : null),
-        h("button", { class: "tile", onclick: () => go("deals") }, icon("chat"), h("b", null, "Сделки"), h("span", null, `${deals.length} ${plural(deals.length, "активная", "активные", "активных")}`),
-          unread ? h("span", { class: "badge" }, unread) : null),
-        h("button", { class: "tile", onclick: () => go("profile") }, icon("user"), h("b", null, "Профиль"), h("span", null, "ID-карта и стиль")),
+        h("button", { class: "tile primary", onclick: () => go("request") }, h("i", { class: "radar" }), ico("beam"), h("b", null, "Найти"), h("span", null, "новая заявка · сигнал в сеть")),
+        h("button", { class: "tile", onclick: () => go("requests") }, ico("list"), h("b", null, "Заявки"), h("span", null, reqs.length ? `${reqs.length} в эфире` : "пока нет"),
+          reqs.length ? h("span", { class: "big", "data-count": reqs.length }, "0") : null),
+        h("button", { class: "tile", onclick: () => go("deals") }, ico("chat"), h("b", null, "Сделки"), h("span", null, `${deals.length} ${plural(deals.length, "активная", "активные", "активных")}`),
+          unread ? h("span", { class: "badge" }, unread) : deals.length ? h("span", { class: "big", "data-count": deals.length }, "0") : null),
+        h("button", { class: "tile", onclick: () => go("profile") }, ico("palette"), h("b", null, "Профиль"), h("span", null, "карта, стиль, коллекция")),
         U.adm ? h("button", { class: "tile wide", onclick: () => go("network") }, h("div", { class: "ava", style: "width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:rgba(61,220,151,.12);color:var(--green)" }, icon("net")),
           h("div", { style: "flex:1" }, h("b", null, "Сеть исполнителей"), DATA && (DATA.nb || DATA.net) ? netText(h("span"), `${fmtNet(DATA.nb || DATA.net)} реально · клиенты видят {n}`) : h("span", null, "скрыта от клиентов")), icon("arrow")) : null));
     if (deals.length) v.append(h("div", { class: "section" }, h("div", { class: "section-head" }, h("span", { class: "mono" }, "АКТИВНЫЕ СДЕЛКИ"), h("span", { class: "mono amber" }, deals.length)), dealList(deals.slice(0, 3))));
@@ -294,20 +333,21 @@
   };
 
   function dealList(deals) {
-    if (!deals.length) return h("div", { class: "empty" }, "Активных сделок нет — они появятся, когда вы выберете исполнителя.");
+    if (!deals.length) return h("div", { class: "empty" }, asciiLighthouse(), h("div", null, "Активных сделок нет — они появятся, когда вы выберете исполнителя."));
     return h("div", { class: "list" }, deals.map(([id, code, status, cp, role, unread, inv]) =>
       h("button", { class: "row", onclick: () => send({ a: "deal", id }, ["ЧАТ СДЕЛКИ", code, "СОЕДИНЕНИЕ"], [null, "ink", "green"]) },
         ava(cp), h("div", { class: "body" },
           h("div", { class: "title" }, h("span", null, cp), unread ? h("span", { class: "badge" }, unread) : h("span", { class: "chip amber" }, clean(status))),
-          h("div", { class: "sub" }, `${code} · ${role === "b" ? "вы покупатель" : "вы исполнитель"}${inv ? " · счёт " + money(inv) : ""}`)))));
+          h("div", { class: "sub" }, `${code} · ${role === "b" ? "вы покупатель" : "вы исполнитель"}${inv ? " · счёт " + money(inv) : ""}`),
+          track5(stageOf(status))))));
   }
   function reqList(reqs) {
-    if (!reqs.length) return h("div", { class: "empty" }, "Заявок пока нет. Нажмите «Найти» — сигнал уйдёт в сеть.");
+    if (!reqs.length) return h("div", { class: "empty" }, asciiLighthouse(), h("div", null, "Заявок пока нет. Нажмите «Найти» — сигнал уйдёт в сеть."));
     return h("div", { class: "list" }, reqs.map(([code, status, offers, budget, cat, desc]) =>
       h("div", { class: "row" }, h("div", { class: "ava", style: "background:rgba(255,198,92,.1);color:var(--amber)" }, icon("beam")),
         h("div", { class: "body" },
           h("div", { class: "title" }, h("span", null, desc || cat || code), h("span", { class: "chip " + (offers ? "green" : "cyan") }, offers ? `${offers} предл.` : clean(status))),
-          h("div", { class: "sub" }, `${code} · до ${money(budget)}${cat ? " · " + clean(cat) : ""}`)))));
+          h("div", { class: "sub" }, offers ? "" : h("span", { class: "live-dot" }), `${code} · до ${money(budget)}${cat ? " · " + clean(cat) : ""}`)))));
   }
   function howItWorks() {
     const s = (n, b, t, on) => h("div", { class: "tl" + (on ? " on" : "") }, h("i", null, n), h("div", null, h("b", null, b), h("div", { class: "muted", style: "font-size:12.5px" }, t)));
@@ -320,7 +360,7 @@
   }
   function foot() {
     const ts = DATA && DATA.ts ? new Date(DATA.ts * 1000).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" }) : "—";
-    return h("div", { class: "foot mono dim" }, `ДАННЫЕ НА ${ts} · OMNIFIND v4`);
+    return h("div", { class: "foot mono dim" }, `ДАННЫЕ НА ${ts} · OMNIFIND v5`);
   }
 
   VIEWS.deals = () => h("div", null, top(true), h("div", { class: "mono amber" }, "СДЕЛКИ"), h("h1", { style: "margin:6px 0 16px" }, "Чаты сделок"),
@@ -338,9 +378,37 @@
     const urgs = (DATA && DATA.urg) || [["now", "⚡ Срочно"], ["week", "🗓 В течение недели"], ["calm", "🕰 Не горит"]];
     const bmin = (DATA && DATA.bmin) || 100, bmax = (DATA && DATA.bmax) || 10000000;
     const desc = h("textarea", { class: "textarea", maxlength: 1500, placeholder: "Что нужно найти? Модель, размер, цвет, город, сроки — чем подробнее, тем точнее предложения." });
-    const counter = h("span", { class: "mono" }, "0 / 1500");
+    const ringFg = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+    const ringSvg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    ringSvg.setAttribute("viewBox", "0 0 18 18"); ringSvg.setAttribute("class", "counter-ring");
+    const ringBg = document.createElementNS("http://www.w3.org/2000/svg", "circle");
+    for (const c of [ringBg, ringFg]) { c.setAttribute("cx", 9); c.setAttribute("cy", 9); c.setAttribute("r", 7); }
+    ringBg.setAttribute("class", "bg"); ringFg.setAttribute("class", "fg"); ringFg.setAttribute("stroke-dasharray", 44); ringFg.setAttribute("stroke-dashoffset", 44);
+    ringSvg.append(ringBg, ringFg);
+    const counterText = h("span", null, "0 / 1500");
+    const counter = h("span", { class: "mono" }, counterText, ringSvg);
     const amount = h("input", { inputmode: "numeric", placeholder: "15 000" });
-    const range = h("input", { type: "range", min: 0, max: 1000, value: 420 });
+    // ползунок бюджета: логарифмическая шкала, щелчок вибрации на каждом «круглом» шаге
+    const range = { value: 420, el: null, set: null };
+    (() => {
+      const fill = h("div", { class: "fill" }), knob = h("div", { class: "knob" });
+      const ticks = h("div", { class: "ticks" }, Array.from({ length: 11 }, () => h("i")));
+      const el = h("div", { class: "range" }, h("div", { class: "rail" }, fill), ticks, knob);
+      let lastStep = -1;
+      const draw = () => { const k = range.value / 1000; fill.style.width = k * 100 + "%"; knob.style.left = k * 100 + "%"; };
+      range.set = (v, user) => {
+        range.value = Math.max(0, Math.min(1000, v)); draw();
+        const st = Math.round(range.value / 50);
+        if (user && st !== lastStep) { lastStep = st; haptic("select"); }
+        if (user) { const b = toBudget(range.value); amount.value = b.toLocaleString("ru-RU").replace(/ /g, " "); valid(); }
+      };
+      const pick = (e) => { const r = el.getBoundingClientRect(); range.set(((e.clientX - r.left) / r.width) * 1000, true); };
+      el.addEventListener("pointerdown", (e) => { el.setPointerCapture(e.pointerId); el.classList.add("active"); pick(e); });
+      el.addEventListener("pointermove", (e) => { if (el.classList.contains("active")) pick(e); });
+      const up = () => { el.classList.remove("active"); haptic("light"); };
+      el.addEventListener("pointerup", up); el.addEventListener("pointercancel", up);
+      range.el = el; setTimeout(draw, 0);
+    })();
     const toBudget = (p) => Math.round(Math.exp(Math.log(bmin) + (Math.log(Math.min(bmax, 3000000)) - Math.log(bmin)) * p / 1000) / 100) * 100 || bmin;
     const fromBudget = (b) => Math.round((Math.log(Math.max(bmin, b)) - Math.log(bmin)) / (Math.log(Math.min(bmax, 3000000)) - Math.log(bmin)) * 1000);
     const submit = h("button", { class: "btn primary" }, "Отправить сигнал", icon("beam"));
@@ -349,23 +417,31 @@
       f.budget = b; f.desc = desc.value.trim();
       submit.disabled = !(f.desc.length >= 10 && b >= bmin && b <= bmax);
     };
-    desc.addEventListener("input", () => { counter.textContent = `${desc.value.length} / 1500`; valid(); });
+    desc.addEventListener("input", () => {
+      counterText.textContent = `${desc.value.length} / 1500`;
+      ringFg.setAttribute("stroke-dashoffset", 44 * (1 - Math.min(1, desc.value.length / 1500)));
+      ringFg.style.stroke = desc.value.trim().length >= 10 ? "var(--green)" : "var(--amber)";
+      desc.style.minHeight = Math.min(260, 120 + Math.floor(desc.value.length / 60) * 22) + "px"; valid();
+    });
     amount.addEventListener("input", () => {
       const b = parseInt(amount.value.replace(/\D/g, ""), 10) || 0;
-      amount.value = b ? b.toLocaleString("ru-RU").replace(/ /g, " ") : ""; range.value = fromBudget(b); valid();
+      amount.value = b ? b.toLocaleString("ru-RU").replace(/ /g, " ") : ""; range.set(fromBudget(b)); valid();
     });
-    range.addEventListener("input", () => { const b = toBudget(+range.value); amount.value = b.toLocaleString("ru-RU").replace(/ /g, " "); valid(); });
     const choice = (list, key, wrapClass) => {
       const wrap = h("div", { class: wrapClass });
+      const pill = wrapClass === "seg" ? h("i", { class: "pill-bg" }) : null;
+      if (pill) wrap.append(pill);
+      const movePill = (b) => { if (pill && b) { pill.style.left = b.offsetLeft + "px"; pill.style.width = b.offsetWidth + "px"; } };
       list.forEach(([code, title]) => {
-        const b = h("button", { class: wrapClass === "seg" ? (f[key] === code ? "on" : "") : "choice" + (f[key] === code ? " on" : "") }, title);
-        b.onclick = () => { f[key] = code; wrap.querySelectorAll("button").forEach(x => x.classList.remove("on")); b.classList.add("on"); haptic("light"); };
+        const b = h("button", { class: wrapClass === "seg" ? (f[key] === code ? "on" : "") : "choice" + (f[key] === code ? " on" : ""), "data-no-haptic": "1" }, title);
+        b.onclick = () => { f[key] = code; wrap.querySelectorAll("button").forEach(x => x.classList.remove("on")); b.classList.add("on"); movePill(b); haptic("select"); };
         wrap.append(b);
       });
+      if (pill) setTimeout(() => movePill(wrap.querySelector("button.on")), 30);
       return wrap;
     };
     const quick = h("div", { class: "chips", style: "margin-top:12px" }, [1000, 5000, 15000, 50000, 150000].filter(x => x >= bmin && x <= bmax).map(x =>
-      h("button", { class: "choice", onclick: () => { amount.value = x.toLocaleString("ru-RU").replace(/ /g, " "); range.value = fromBudget(x); valid(); haptic("light"); } }, money(x))));
+      h("button", { class: "choice", "data-no-haptic": "1", onclick: () => { amount.value = x.toLocaleString("ru-RU").replace(/ /g, " "); range.set(fromBudget(x)); valid(); haptic("select"); } }, money(x))));
     const dlv = h("input", { class: "input", maxlength: 200, placeholder: "Город, доставка или «онлайн» — необязательно" });
     submit.onclick = () => {
       valid(); if (submit.disabled) return;
@@ -378,7 +454,7 @@
     return h("div", null, top(true), h("div", { class: "mono amber" }, "НОВАЯ ЗАЯВКА"), h("h1", { style: "margin:6px 0 4px" }, "Что найдём?"),
       h("p", { class: "lead" }, "Сигнал уйдёт в сеть исполнителей — вы выберете лучшее предложение."),
       h("div", { class: "field" }, h("label", null, h("span", { class: "mono" }, "ОПИСАНИЕ"), counter), desc),
-      h("div", { class: "field" }, h("label", null, h("span", { class: "mono" }, "БЮДЖЕТ")), h("div", { class: "money-input" }, amount, h("span", null, "₽")), range, quick),
+      h("div", { class: "field" }, h("label", null, h("span", { class: "mono" }, "БЮДЖЕТ")), h("div", { class: "money-input" }, amount, h("span", null, "₽")), range.el, quick),
       h("div", { class: "field" }, h("label", null, h("span", { class: "mono" }, "НАПРАВЛЕНИЕ")), choice(cats, "cat", "chips")),
       h("div", { class: "field" }, h("label", null, h("span", { class: "mono" }, "СРОЧНОСТЬ")), choice(urgs, "urg", "seg")),
       h("div", { class: "field" }, h("label", null, h("span", { class: "mono" }, "ГДЕ / КАК ПОЛУЧИТЬ")), dlv),
@@ -387,35 +463,52 @@
 
   // плитка оформления: фон темы, название, знак редкости, замок с порогом
   function themeTile(code, t, on, open) {
-    return h("button", { class: "theme" + (on ? " on" : "") + (open ? "" : " locked"), "data-n": t.unlock || null,
-      style: `background-image:url(cards/${code}.jpg)` },
-      t.mark ? h("i", null, t.mark) : null, h("span", null, t.title));
+    const done = Math.min(U.d || 0, t.unlock || 0);
+    return h("button", { class: "theme" + (on ? " on" : "") + (open ? "" : " locked"), "data-n": t.unlock || null, "data-r": t.unlock || 0,
+      "data-no-haptic": "1", style: `background-image:url(cards/${code}.jpg)` },
+      t.mark ? h("i", null, t.mark) : null, h("span", null, t.title),
+      !open && t.unlock ? h("div", { class: "prog" }, h("b", { style: `width:${(done / t.unlock) * 100}%` })) : null);
   }
 
   VIEWS.profile = () => {
     let theme = U.t;
     const grid = h("div", { class: "themes" });
-    const canvas = h("canvas");
-    const wrap = h("div", { class: "card-wrap" }, h("div", { class: "idcard" }, canvas, h("div", { class: "sheen" })));
-    const draw = () => OFCard.drawCard(canvas, U, { theme, photo: tgUser().photo_url });
+    const cb = cardBlock(U, { theme });
+    const note = h("div", { class: "peek-note" });
     const apply = h("button", { class: "btn primary", disabled: true, onclick: () => send({ a: "theme", theme }, ["ОФОРМЛЕНИЕ", META.themes[theme].title, "ПРИМЕНЕНО"], [null, "ink", "green"]) }, "Применить оформление");
-    for (const [code, t] of Object.entries(META.themes)) {
+    const all = Object.entries(META.themes), opened = all.filter(([c]) => (U.th || []).includes(c)).length;
+    const next = all.filter(([c]) => !(U.th || []).includes(c)).sort((x, y) => x[1].unlock - y[1].unlock)[0];
+    const left = next ? Math.max(0, next[1].unlock - (U.d || 0)) : 0;
+    for (const [code, t] of all) {
       const open = (U.th || []).includes(code);
       const el = themeTile(code, t, code === theme, open);
       el.onclick = () => {
-        if (!open) { haptic("warning"); toast(`${t.rarity} — откроется после ${t.unlock} ${plural(t.unlock, "сделки", "сделок", "сделок")}`); return; }
-        theme = code; grid.querySelectorAll(".theme").forEach(x => x.classList.remove("on")); el.classList.add("on"); apply.disabled = theme === U.t; draw(); haptic("light");
+        grid.querySelectorAll(".theme").forEach(x => x.classList.remove("on", "peek"));
+        cb.front(); cb.draw({ theme: code });
+        const r = cb.el.getBoundingClientRect();                      // карта ушла за экран — подкручиваем к ней
+        if (r.bottom < 60 || r.top > innerHeight - 80) cb.el.scrollIntoView({ behavior: "smooth", block: "center" });
+        if (!open) {                                   // примерка: карта показывает стиль, применить нельзя
+          el.classList.add("peek"); haptic("warning");
+          const rest = t.unlock - (U.d || 0);
+          note.textContent = `Примерка · ${t.mark ? t.mark + " " : ""}${t.rarity} «${t.title}» — откроется после ${t.unlock} ${plural(t.unlock, "сделки", "сделок", "сделок")} (осталось ${rest}).`;
+          note.classList.add("on"); apply.disabled = true; apply.textContent = "Стиль ещё закрыт"; return;
+        }
+        note.classList.remove("on"); apply.textContent = "Применить оформление";
+        theme = code; el.classList.add("on"); apply.disabled = theme === U.t; haptic("select");
       };
       grid.append(el);
     }
-    draw(); setTimeout(() => OFCard.tilt(wrap), 50);
-    const stat = (b, s) => h("div", { class: "stat" }, h("b", null, b), h("span", null, s));
+    const stat = (n, label, dec = 0, pre = "") => h("div", { class: "stat" },
+      h("b", null, pre, n == null ? "—" : h("span", { "data-count": n, "data-dec": dec }, "0")), h("span", null, label));
     return h("div", null, top(true), h("div", { class: "mono amber" }, "ПРОФИЛЬ"), h("h1", { style: "margin:6px 0 14px" }, U.nm || "Профиль"),
-      wrap,
-      h("div", { class: "stat-row" }, stat(U.r || 0, "заявок"), stat(U.d || 0, "сделок"), stat(U.rt != null ? "★ " + Number(U.rt).toFixed(1) : "—", "рейтинг")),
-      h("div", { class: "section" }, h("div", { class: "section-head" }, h("span", { class: "mono" }, "ОФОРМЛЕНИЕ КАРТЫ")), grid, h("div", { class: "actions" }, apply)),
+      cb.el,
+      h("div", { class: "stat-row" }, stat(U.r || 0, "заявок"), stat(U.d || 0, "сделок"), stat(U.rt, "рейтинг", 1, U.rt != null ? "★ " : "")),
+      h("div", { class: "section" }, h("div", { class: "section-head" }, h("span", { class: "mono" }, "КОЛЛЕКЦИЯ СТИЛЕЙ"), h("span", { class: "mono amber" }, `${opened} / ${all.length}`)),
+        h("div", { class: "collection" }, h("div", { class: "bar" }, h("b", { style: `width:${opened / all.length * 100}%` })),
+          h("span", { class: "mono" }, next ? `${next[1].mark || ""} ЧЕРЕЗ ${left} ${plural(left, "СДЕЛКУ", "СДЕЛКИ", "СДЕЛОК")}` : "ВСЁ ОТКРЫТО")),
+        grid, note, h("div", { class: "actions" }, apply)),
       h("div", { class: "section" }, h("div", { class: "list" },
-        h("button", { class: "row", onclick: () => send({ a: "page", to: "profile" }) }, h("div", { class: "ava", style: "background:var(--panel2)" }, icon("user")), h("div", { class: "body" }, h("div", { class: "title" }, "Профиль в боте"), h("div", { class: "sub" }, "анимация карты, кабинет исполнителя"))),
+        h("button", { class: "row", onclick: () => send({ a: "page", to: "profile" }) }, h("div", { class: "ava", style: "background:var(--panel2)" }, icon("user")), h("div", { class: "body" }, h("div", { class: "title" }, "Профиль в боте"), h("div", { class: "sub" }, "анимация карты, фон чата, кабинет исполнителя"))),
         h("button", { class: "row", onclick: () => send({ a: "page", to: "support" }) }, h("div", { class: "ava", style: "background:var(--panel2)" }, icon("help")), h("div", { class: "body" }, h("div", { class: "title" }, "Поддержка"), h("div", { class: "sub" }, "вопрос администратору OMNIFIND"))))),
       foot());
   };

@@ -103,17 +103,196 @@
     ctx.closePath(); ctx.fill();
   }
 
-  function tilt(el) {
-    const card = el.querySelector(".idcard"); if (!card) return;
-    const move = (e) => {
-      const p = e.touches ? e.touches[0] : e; const r = card.getBoundingClientRect();
-      const x = (p.clientX - r.left) / r.width - 0.5, y = (p.clientY - r.top) / r.height - 0.5;
-      card.style.transform = `rotateY(${x * 14}deg) rotateX(${-y * 12}deg)`;
-    };
-    card.addEventListener("pointermove", move); card.addEventListener("touchmove", move, { passive: true });
-    const reset = () => { card.style.transform = ""; };
-    card.addEventListener("pointerleave", reset); card.addEventListener("touchend", reset);
+  // ---------- оборот карты: магнитная полоса, подпись, голограмма, код, гильош ----------
+  function guilloche(ctx, cx, cy, R, r, d, turns, color, alpha, width) {
+    ctx.save(); ctx.strokeStyle = color; ctx.globalAlpha = alpha; ctx.lineWidth = width; ctx.beginPath();
+    const steps = 2400;
+    for (let i = 0; i <= steps; i++) {
+      const t = (i / steps) * Math.PI * 2 * turns;
+      const x = (R - r) * Math.cos(t) + d * Math.cos(((R - r) / r) * t);
+      const y = (R - r) * Math.sin(t) - d * Math.sin(((R - r) / r) * t);
+      i ? ctx.lineTo(cx + x, cy + y) : ctx.moveTo(cx + x, cy + y);
+    }
+    ctx.stroke(); ctx.restore();
+  }
+  function matrix(ctx, x0, y0, size, seed, color) {
+    const n = 16, c = size / n, rnd = rng(seed);
+    ctx.save(); ctx.fillStyle = color;
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) {
+      const edge = x === 0 || y === n - 1;                       // сплошная «L» как у Data Matrix
+      const clock = (y === 0 && x % 2 === 0) || (x === n - 1 && y % 2 === 1);
+      if (edge || clock || (x > 0 && y < n - 1 && x < n - 1 && y > 0 && rnd() > 0.52)) ctx.fillRect(x0 + x * c, y0 + y * c, c - 0.6, c - 0.6);
+    }
+    ctx.restore();
+  }
+  async function drawBack(canvas, u, opts = {}) {
+    const meta = M(); const L = meta.layout;
+    const code = opts.theme || u.t || "beacon";
+    const theme = meta.themes[code] || meta.themes.beacon;
+    canvas.width = L.w; canvas.height = L.h;
+    const ctx = canvas.getContext("2d");
+    await document.fonts.ready.catch(() => {});
+    const bg = await img(`cards/${code}.jpg`);
+    // фон оборота — увеличенный фрагмент фактуры темы без надписей лицевой стороны
+    if (bg) ctx.drawImage(bg, bg.width * 0.54, bg.height * 0.22, bg.width * 0.42, bg.height * 0.42, 0, 0, L.w, L.h);
+    else { ctx.fillStyle = theme.outer; ctx.fillRect(0, 0, L.w, L.h); }
+    const shade = ctx.createLinearGradient(0, 0, 0, L.h);
+    shade.addColorStop(0, theme.light ? "rgba(255,255,255,.55)" : "rgba(4,6,12,.72)");
+    shade.addColorStop(1, theme.light ? "rgba(255,255,255,.78)" : "rgba(4,6,12,.9)");
+    ctx.fillStyle = shade; ctx.fillRect(0, 0, L.w, L.h);
+    // гильош — защитная «роза», как на банкнотах
+    guilloche(ctx, 900, 400, 210, 23, 64, 23, theme.accent, theme.light ? 0.16 : 0.11, 1);
+    guilloche(ctx, 900, 400, 150, 19, 40, 19, theme.accent2, theme.light ? 0.14 : 0.09, 1);
+    const ink = theme.light ? "#2a1420" : theme.text;
+    // магнитная полоса
+    const mg = ctx.createLinearGradient(0, 52, 0, 150);
+    mg.addColorStop(0, "#0b0c10"); mg.addColorStop(0.5, "#16181f"); mg.addColorStop(1, "#08090c");
+    ctx.fillStyle = mg; ctx.fillRect(0, 52, L.w, 98);
+    ctx.globalAlpha = 0.07; ctx.fillStyle = "#fff";
+    for (let x = 0; x < L.w; x += 3) ctx.fillRect(x, 52, 1, 98);
+    ctx.globalAlpha = 1;
+    // полоса подписи с микротекстом
+    const sx = 56, sy = 196, sw = 640, sh = 92;
+    ctx.save(); ctx.beginPath(); ctx.roundRect(sx, sy, sw, sh, 10); ctx.clip();
+    ctx.fillStyle = "#f3efe6"; ctx.fillRect(sx, sy, sw, sh);
+    ctx.fillStyle = "rgba(120,110,95,.22)"; ctx.font = "700 11px JB";
+    for (let y = sy + 12; y < sy + sh; y += 13) ctx.fillText("OMNIFIND · НАВИГАЦИЯ · ГАРАНТ · ".repeat(6), sx - (y % 40), y);
+    ctx.translate(sx + 26, sy + 62); ctx.rotate(-0.035);
+    ctx.fillStyle = "#1b2a6b"; ctx.font = "italic 600 44px Manrope";
+    ctx.fillText(String(u.nm || "Участник"), 0, 0);
+    ctx.restore();
+    ctx.fillStyle = theme.light ? "#2a1420" : theme.muted; ctx.font = "700 14px JB";
+    spaced(ctx, "ПОДПИСЬ ВЛАДЕЛЬЦА", sx, sy + sh + 26, 2.2);
+    // код карты
+    ctx.fillStyle = "#f3efe6"; ctx.beginPath(); ctx.roundRect(sx + sw + 18, sy, 150, sh, 10); ctx.fill();
+    ctx.fillStyle = "#1a1a22"; ctx.font = "700 30px JB"; ctx.textAlign = "center";
+    ctx.fillText(String(u.p || "OF000000").slice(-3), sx + sw + 93, sy + 58); ctx.textAlign = "left";
+    // голограмма
+    const hx = 1056, hy = 244, hr = 64;
+    const cg = ctx.createConicGradient ? ctx.createConicGradient(0, hx, hy) : null;
+    if (cg) { ["#ff6b9a", "#ffd27a", "#7dffb3", "#6ad7ff", "#a78bff", "#ff6b9a"].forEach((c, i, a) => cg.addColorStop(i / (a.length - 1), c)); ctx.fillStyle = cg; }
+    else ctx.fillStyle = theme.accent;
+    ctx.beginPath(); ctx.arc(hx, hy, hr, 0, Math.PI * 2); ctx.fill();
+    ctx.globalAlpha = 0.5; ctx.strokeStyle = "#fff"; ctx.lineWidth = 2;
+    for (let k = 1; k < 5; k++) { ctx.beginPath(); ctx.arc(hx, hy, hr * k / 5, 0, Math.PI * 2); ctx.stroke(); }
+    ctx.globalAlpha = 1; ctx.strokeStyle = "rgba(10,12,20,.85)"; ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.moveTo(hx - 40, hy); ctx.quadraticCurveTo(hx, hy - 30, hx + 40, hy); ctx.quadraticCurveTo(hx, hy + 30, hx - 40, hy); ctx.stroke();
+    ctx.fillStyle = "rgba(10,12,20,.85)"; ctx.beginPath(); ctx.arc(hx, hy, 11, 0, Math.PI * 2); ctx.fill();
+    // Data Matrix-код по ID и цифры
+    matrix(ctx, 1000, 380, 150, u.p || "OF", ink);
+    ctx.fillStyle = theme.light ? "#2a1420" : theme.muted; ctx.font = "700 13px JB";
+    spaced(ctx, "КОД КАРТЫ", 1008, 560, 2);
+    const cols = [["ЗАЯВОК", String(u.r ?? 0)], ["СДЕЛОК", String(u.d ?? 0)],
+      ["РЕЙТИНГ", u.rt != null ? Number(u.rt).toFixed(1) : "—"], ["В СЕТИ С", u.since || "—"]];
+    cols.forEach(([k, v], i) => {
+      const x = sx + i * 190;
+      ctx.fillStyle = theme.light ? "#6b5060" : theme.muted; ctx.font = "700 14px JB"; spaced(ctx, k, x, 380, 2.4);
+      ctx.fillStyle = ink; ctx.font = "600 38px Unbounded"; ctx.fillText(v, x, 428);
+    });
+    ctx.fillStyle = theme.accent; ctx.font = "700 15px JB";
+    spaced(ctx, `${theme.mark ? theme.mark + " " : ""}${String(theme.rarity || "").toUpperCase()} · ${String(theme.title).toUpperCase()}`, sx, 488, 3);
+    ctx.fillStyle = theme.light ? "#6b5060" : theme.muted; ctx.font = "500 17px Manrope";
+    ctx.fillText("Карта участника сети OMNIFIND. Личные данные не печатаются — только ID.", sx, 540);
+    ctx.globalAlpha = 0.35; ctx.font = "700 10px JB";
+    ctx.fillText("OMNIFIND·NAV·GUARANT·".repeat(14), 0, L.h - 18); ctx.globalAlpha = 1;
   }
 
-  window.OFCard = { drawCard, tilt, pidDisplay, initials };
+  // ---------- живая карта: тянуть — переворачивается, касание — оборот, наклон пальцем и гироскопом ----------
+  function interactive(wrap, opts = {}) {
+    const card = wrap.querySelector(".idcard3d"); if (!card) return () => {};
+    const shadow = wrap.querySelector(".card-shadow");
+    const tg = window.Telegram && window.Telegram.WebApp;
+    const haptic = (k) => { try { k === "select" ? tg.HapticFeedback.selectionChanged() : tg.HapticFeedback.impactOccurred(k); } catch (e) { } };
+    let angle = 0, vel = 0, target = 0, tx = 0, ty = 0, gx = 0, gy = 0, raf = 0, drag = null, lastSide = 0;
+    const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const apply = () => {
+      const rx = ty + gy, ry = tx + gx;
+      card.style.transform = `rotateX(${rx.toFixed(2)}deg) rotateY(${(angle + ry).toFixed(2)}deg)`;
+      const a = ((angle % 360) + 360) % 360, edge = Math.abs(Math.cos(a * Math.PI / 180));
+      card.style.setProperty("--glx", `${50 + (ry + Math.sin(a * Math.PI / 180) * 30) * 2.2}%`);
+      card.style.setProperty("--gly", `${50 - rx * 3}%`);
+      card.style.setProperty("--foil", (Math.min(1, (Math.abs(ry) + Math.abs(rx)) / 14) * 0.9 + 0.1).toFixed(2));
+      if (shadow) shadow.style.transform = `translate(${-ry * 1.4}px, ${12 + rx * 0.8}px) scaleX(${0.2 + 0.8 * edge})`;
+      const side = a > 90 && a < 270 ? 1 : 0;
+      if (side !== lastSide) { lastSide = side; haptic("medium"); opts.onFlip && opts.onFlip(side); card.classList.toggle("flipped", !!side); }
+    };
+    const loop = () => {
+      const k = 0.09, damp = 0.78;
+      vel = (vel + (target - angle) * k) * damp; angle += vel;
+      if (!drag) { tx *= 0.9; ty *= 0.9; }
+      apply();
+      if (Math.abs(target - angle) > 0.05 || Math.abs(vel) > 0.05 || (!drag && (Math.abs(tx) > 0.05 || Math.abs(ty) > 0.05))) raf = requestAnimationFrame(loop);
+      else { angle = target; apply(); raf = 0; if (!drag) haptic("light"); }
+    };
+    const kick = () => { if (!raf) raf = requestAnimationFrame(loop); };
+    const flip = () => { target = Math.round(target / 180) * 180 + 180; kick(); };
+    card.addEventListener("pointerdown", (e) => {
+      drag = { x: e.clientX, y: e.clientY, a: angle, t: performance.now(), moved: false, vx: 0, lx: e.clientX, lt: performance.now() };
+      card.setPointerCapture(e.pointerId); card.classList.add("held"); haptic("soft");
+    });
+    card.addEventListener("pointermove", (e) => {
+      const r = card.getBoundingClientRect();
+      if (!drag) {                                             // мышь без нажатия — лёгкий наклон
+        if (e.pointerType === "mouse") { tx = ((e.clientX - r.left) / r.width - 0.5) * 14; ty = -((e.clientY - r.top) / r.height - 0.5) * 12; apply(); }
+        return;
+      }
+      const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
+      if (Math.abs(dx) > 6) drag.moved = true;
+      const now = performance.now(); drag.vx = (e.clientX - drag.lx) / Math.max(1, now - drag.lt); drag.lx = e.clientX; drag.lt = now;
+      if (drag.moved) { target = angle = drag.a + dx * 0.62; vel = 0; }
+      ty = Math.max(-10, Math.min(10, -dy * 0.12));
+      if (raf) { cancelAnimationFrame(raf); raf = 0; }
+      apply();
+    });
+    const up = () => {
+      if (!drag) return;
+      card.classList.remove("held");
+      if (!drag.moved) flip();
+      else { target = Math.round((angle + drag.vx * 260) / 180) * 180; kick(); }
+      drag = null; kick();
+    };
+    card.addEventListener("pointerup", up); card.addEventListener("pointercancel", up);
+    card.addEventListener("pointerleave", (e) => { if (!drag && e.pointerType === "mouse") { kick(); } });
+    // гироскоп: Telegram DeviceOrientation (Bot API 8.0) или браузерный deviceorientation
+    let base = null;
+    const onTilt = (beta, gamma) => {
+      if (beta == null || gamma == null || drag || reduce) return;
+      if (!base) base = { b: beta, g: gamma };
+      gx = Math.max(-9, Math.min(9, (gamma - base.g) * 0.5)); gy = Math.max(-7, Math.min(7, -(beta - base.b) * 0.4));
+      if (!raf) apply();
+    };
+    try {
+      if (tg && tg.DeviceOrientation && tg.isVersionAtLeast && tg.isVersionAtLeast("8.0")) {
+        tg.DeviceOrientation.start({ refresh_rate: 40 });
+        tg.onEvent("deviceOrientationChanged", () => onTilt(tg.DeviceOrientation.beta * 57.3, tg.DeviceOrientation.gamma * 57.3));
+      } else window.addEventListener("deviceorientation", (e) => onTilt(e.beta, e.gamma));
+    } catch (e) { }
+    apply();
+    return { flip, front: () => { target = Math.round(target / 360) * 360; kick(); } };
+  }
+
+  // блок карты: тень, две стороны, блики и фольга
+  function block(u, opts = {}) {
+    const front = document.createElement("canvas"), back = document.createElement("canvas");
+    const wrap = document.createElement("div"); wrap.className = "card-wrap";
+    const rarity = (M().themes[opts.theme || u.t] || {}).unlock || 0;
+    wrap.innerHTML = `<div class="card-shadow"></div><div class="idcard3d${rarity >= 3 ? " rare" : ""}">
+      <div class="face front"></div><div class="face back"></div></div>
+      <div class="card-hint"><span>↻</span> коснитесь или потяните — карта перевернётся</div>`;
+    const [ff, fb] = wrap.querySelectorAll(".face");
+    ff.append(front); fb.append(back);
+    for (const f of [ff, fb]) { const g = document.createElement("i"); g.className = "glare"; f.append(g); }
+    const foil = document.createElement("i"); foil.className = "foil"; ff.append(foil);
+    const draw = (o = {}) => {
+      const t = o.theme || opts.theme || u.t;
+      wrap.querySelector(".idcard3d").classList.toggle("rare", ((M().themes[t] || {}).unlock || 0) >= 3);
+      return Promise.all([drawCard(front, u, { ...opts, ...o }), drawBack(back, u, { ...opts, ...o })]).then(() => wrap.classList.add("ready"));
+    };
+    draw();
+    let ctl = null;
+    setTimeout(() => { ctl = interactive(wrap, { onFlip: (side) => { const h = wrap.querySelector(".card-hint"); if (h) h.classList.add("gone"); } }); }, 30);
+    return { el: wrap, draw, flip: () => ctl && ctl.flip(), front: () => ctl && ctl.front() };
+  }
+
+  window.OFCard = { drawCard, drawBack, interactive, block, pidDisplay, initials };
 })();
