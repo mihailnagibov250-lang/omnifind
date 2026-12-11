@@ -162,32 +162,10 @@
     return el;
   }
   function cardBlock(u, opts = {}) { return OFCard.block(u, { photo: tgUser().photo_url, ...opts }); }
-  // маяк из символов для пустых экранов — те же кадры, что в загрузчиках бота (mayak/textart.py):
-  // башня из блоков, луч из тающих █▓▒░, звёзды, море с парусником; цвет — по роли символа
-  function asciiLighthouse() {
-    const A = window.OFASCII && OFASCII.lighthouse;
-    if (!A) return null;
-    const TOWER = "▗▄▖▐█▌▟▙▓", BEAM = "█▓▒░━✺╲╱│", SEA = "≈~", SKY = "✦✧·☾";
-    const cls = (ch, r, c) => {
-      if (ch === " ") return "";
-      if (c < 4 && r >= 1 && r <= 9 && TOWER.includes(ch)) return ch === "▓" ? "tr" : "tw";
-      if (ch === "⛵") return "boat";
-      if (SEA.includes(ch)) return "sea";
-      if (BEAM.includes(ch)) return "bm";
-      if (SKY.includes(ch)) return "st";
-      return "st";
-    };
-    const row = (line, r) => {
-      let out = "", cur = null, buf = "";
-      const flush = () => { if (buf) out += cur ? `<span class="${cur}">${buf}</span>` : buf; buf = ""; };
-      [...line].forEach((ch, c) => { const k = cls(ch, r, c); if (k !== cur) { flush(); cur = k; } buf += ch; });
-      flush(); return out;
-    };
-    const box = h("div", { class: "tart", "aria-hidden": "true" });
-    const frames = A.map(f => f.map(row).join("\n"));
-    let k = 0; box.innerHTML = frames[0];
-    const t = setInterval(() => { if (!box.isConnected) return clearInterval(t); k = (k + 1) % frames.length; box.innerHTML = frames[k]; }, 520);
-    return box;
+  // пустые экраны: петля маяка из Blender — та же, что в загрузке «сигнал» в чате
+  function beaconLoop() {
+    return h("video", { class: "beacon", autoplay: true, muted: true, loop: true, playsinline: true,
+      poster: "beacon.jpg?v=13", src: "beacon.mp4?v=13", "aria-hidden": "true" });
   }
   function stageOf(status) {
     const s = String(status || "").toLowerCase();
@@ -267,7 +245,7 @@
     const v = h("div");
     v.append(top(false));
     if (reg.step === 0) {
-      const video = h("video", { autoplay: true, muted: true, loop: true, playsinline: true, poster: "intro.jpg?v=12", src: "intro.mp4?v=12" });
+      const video = h("video", { autoplay: true, muted: true, loop: true, playsinline: true, poster: "intro.jpg?v=13", src: "intro.mp4?v=13" });
       video.muted = true;
       v.append(
         h("div", { class: "hero" }, video, h("div", { class: "shade" }),
@@ -348,7 +326,7 @@
   };
 
   function dealList(deals) {
-    if (!deals.length) return h("div", { class: "empty" }, asciiLighthouse(), h("div", null, "Активных сделок нет — они появятся, когда вы выберете исполнителя."));
+    if (!deals.length) return h("div", { class: "empty" }, beaconLoop(), h("div", null, "Активных сделок нет — они появятся, когда вы выберете исполнителя."));
     return h("div", { class: "list" }, deals.map(([id, code, status, cp, role, unread, inv]) =>
       h("button", { class: "row", onclick: () => send({ a: "deal", id }, ["ЧАТ СДЕЛКИ", code, "СОЕДИНЕНИЕ"], [null, "ink", "green"]) },
         ava(cp), h("div", { class: "body" },
@@ -357,7 +335,7 @@
           track5(stageOf(status))))));
   }
   function reqList(reqs) {
-    if (!reqs.length) return h("div", { class: "empty" }, asciiLighthouse(), h("div", null, "Заявок пока нет. Нажмите «Найти» — сигнал уйдёт в сеть."));
+    if (!reqs.length) return h("div", { class: "empty" }, beaconLoop(), h("div", null, "Заявок пока нет. Нажмите «Найти» — сигнал уйдёт в сеть."));
     return h("div", { class: "list" }, reqs.map(([code, status, offers, budget, cat, desc]) =>
       h("div", { class: "row" }, h("div", { class: "ava", style: "background:rgba(255,198,92,.1);color:var(--amber)" }, icon("beam")),
         h("div", { class: "body" },
