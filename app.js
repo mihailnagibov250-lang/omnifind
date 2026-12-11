@@ -162,41 +162,32 @@
     return el;
   }
   function cardBlock(u, opts = {}) { return OFCard.block(u, { photo: tgUser().photo_url, ...opts }); }
-  // маяк из символов для пустых состояний — тот же, что в загрузчиках бота
-  // маяк-мозаика для пустых экранов — те же кадры, что в загрузчиках бота (mayak/mosaic.py)
+  // маяк из символов для пустых экранов — те же кадры, что в загрузчиках бота (mayak/textart.py):
+  // башня из блоков, луч из тающих █▓▒░, звёзды, море с парусником; цвет — по роли символа
   function asciiLighthouse() {
     const A = window.OFASCII && OFASCII.lighthouse;
     if (!A) return null;
-    const C = OFASCII.colors, S = 14, G = 2;              // клетка и зазор, как плитки эмодзи в чате
-    const W = A[0][0].length, HH = A[0].length;
-    const cv = h("canvas", { class: "mosaic" });
-    const dpr = Math.min(3, window.devicePixelRatio || 1);
-    cv.width = (W * (S + G)) * dpr; cv.height = (HH * (S + G)) * dpr;
-    cv.style.width = W * (S + G) + "px"; cv.style.height = HH * (S + G) + "px";
-    const ctx = cv.getContext("2d"); ctx.scale(dpr, dpr);
-    const tile = (x, y, fill, inset = 0, glow = 0) => {
-      ctx.save(); if (glow) { ctx.shadowColor = fill; ctx.shadowBlur = glow; }
-      ctx.fillStyle = fill; ctx.beginPath(); ctx.roundRect(x + inset, y + inset, S - inset * 2, S - inset * 2, 3); ctx.fill(); ctx.restore();
+    const TOWER = "▗▄▖▐█▌▟▙▓", BEAM = "█▓▒░━✺╲╱│", SEA = "≈~", SKY = "✦✧·☾";
+    const cls = (ch, r, c) => {
+      if (ch === " ") return "";
+      if (c < 4 && r >= 1 && r <= 9 && TOWER.includes(ch)) return ch === "▓" ? "tr" : "tw";
+      if (ch === "⛵") return "boat";
+      if (SEA.includes(ch)) return "sea";
+      if (BEAM.includes(ch)) return "bm";
+      if (SKY.includes(ch)) return "st";
+      return "st";
     };
-    const paint = (k) => {
-      ctx.clearRect(0, 0, cv.width, cv.height);
-      A[k].forEach((row, r) => [...row].forEach((ch, c) => {
-        const x = c * (S + G), y = r * (S + G), dark = C["."];
-        if (ch === "w") { tile(x, y, r >= 9 ? C["~"] : dark); tile(x, y, C.w, 2.5); return; }
-        if (ch === "Y" || ch === "O" || ch === "F") { tile(x, y, C[ch], 0, ch === "F" ? 16 : 9); return; }
-        if (ch === "S") { tile(x, y, dark); ctx.fillStyle = C.S; ctx.beginPath(); ctx.moveTo(x + S / 2, y + 3); ctx.lineTo(x + S - 3, y + S - 3); ctx.lineTo(x + 3, y + S - 3); ctx.fill(); return; }
-        if (ch === "M") { tile(x, y, dark); ctx.fillStyle = C.M; ctx.beginPath(); ctx.arc(x + S / 2, y + S / 2, 5, 0, 7); ctx.fill();
-          ctx.fillStyle = dark; ctx.beginPath(); ctx.arc(x + S / 2 + 2.6, y + S / 2 - 1.6, 4.4, 0, 7); ctx.fill(); return; }
-        if (ch === "*") { tile(x, y, dark); ctx.save(); ctx.fillStyle = C["*"]; ctx.shadowColor = C["*"]; ctx.shadowBlur = 6; ctx.translate(x + S / 2, y + S / 2); ctx.beginPath();
-          for (let i = 0; i < 8; i++) { const rr = i % 2 ? 1.3 : 5, a = i * Math.PI / 4; ctx.lineTo(Math.cos(a) * rr, Math.sin(a) * rr); } ctx.fill(); ctx.restore(); return; }
-        if (ch === "b") { tile(x, y, C["~"]); ctx.fillStyle = "#f4f5f7"; ctx.beginPath(); ctx.moveTo(x + 7, y + 2); ctx.lineTo(x + 7, y + 9); ctx.lineTo(x + 11, y + 9); ctx.fill();
-          ctx.fillStyle = "#8a5a44"; ctx.fillRect(x + 3, y + 10, 9, 2); return; }
-        tile(x, y, C[ch] || dark);
-      }));
+    const row = (line, r) => {
+      let out = "", cur = null, buf = "";
+      const flush = () => { if (buf) out += cur ? `<span class="${cur}">${buf}</span>` : buf; buf = ""; };
+      [...line].forEach((ch, c) => { const k = cls(ch, r, c); if (k !== cur) { flush(); cur = k; } buf += ch; });
+      flush(); return out;
     };
-    let k = 0; paint(0);
-    const t = setInterval(() => { if (!cv.isConnected) return clearInterval(t); k = (k + 1) % A.length; paint(k); }, 650);
-    return cv;
+    const box = h("div", { class: "tart", "aria-hidden": "true" });
+    const frames = A.map(f => f.map(row).join("\n"));
+    let k = 0; box.innerHTML = frames[0];
+    const t = setInterval(() => { if (!box.isConnected) return clearInterval(t); k = (k + 1) % frames.length; box.innerHTML = frames[k]; }, 520);
+    return box;
   }
   function stageOf(status) {
     const s = String(status || "").toLowerCase();
@@ -276,7 +267,7 @@
     const v = h("div");
     v.append(top(false));
     if (reg.step === 0) {
-      const video = h("video", { autoplay: true, muted: true, loop: true, playsinline: true, poster: "intro.jpg", src: "intro.mp4" });
+      const video = h("video", { autoplay: true, muted: true, loop: true, playsinline: true, poster: "intro.jpg?v=12", src: "intro.mp4?v=12" });
       video.muted = true;
       v.append(
         h("div", { class: "hero" }, video, h("div", { class: "shade" }),
