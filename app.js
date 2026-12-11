@@ -5,8 +5,26 @@
   const META = window.OF_META;
   const qs = new URLSearchParams(location.search);
   const VIEW = qs.get("v") || "home";
-  const DATA = decode(qs.get("d"));
+  // У каждой кнопки меню в ссылке только данные своего раздела. Остальное берём из прошлых открытий —
+  // приложение помнит последние списки и показывает, на какое время они.
+  const STALE = {};
+  const DATA = withCache(decode(qs.get("d")));
   let tg = null;
+  function withCache(d) {
+    const FIELDS = ["q", "dl", "cat", "urg", "bmin", "bmax", "rl"];
+    let store = {};
+    try { store = JSON.parse(localStorage.getItem("of:cache:v1") || "{}"); } catch (e) { store = {}; }
+    if (!d || !d.u || !d.u.p) return d;
+    const mine = store.p === d.u.p ? store : { p: d.u.p };
+    for (const f of FIELDS) {
+      if (d[f] !== undefined) mine[f] = { v: d[f], ts: d.ts || 0 };
+      else if (mine[f]) { d[f] = mine[f].v; STALE[f] = mine[f].ts; }
+    }
+    if (d.u && Object.keys(d.u).length > 9) mine.u = { v: d.u, ts: d.ts || 0 };
+    else if (mine.u && mine.u.v) d.u = { ...mine.u.v, ...d.u };              // краткий профиль дополняем полным из кэша
+    try { localStorage.setItem("of:cache:v1", JSON.stringify(mine)); } catch (e) { /* приватный режим */ }
+    return d;
+  }
 
   // ---------- утилиты ----------
   function decode(s) {
@@ -112,16 +130,17 @@
     try { tg.BackButton.onClick(back); } catch (e) { }
   }
   const tgUser = () => (tg && tg.initDataUnsafe && tg.initDataUnsafe.user) || {};
-  // sendData работает, только если приложение открыто кнопкой «🪟 Приложение» под полем ввода
+  // sendData работает, только если приложение открыто кнопкой меню под полем ввода (так открываются все разделы)
   const canSend = () => !!(tg && tg.initData !== undefined && tg.platform && tg.platform !== "unknown" && !(tg.initDataUnsafe && tg.initDataUnsafe.query_id));
 
+  const CAPTIONS = { req: "ПОИСК", login: "ВХОД", logout: "ВЫХОД", reg: "ID", theme: "СТИЛЬ", net: "СЕТЬ", deal: "СВЯЗЬ", page: "КАНАЛ" };
   async function send(payload, lines, tones) {
     if (!canSend()) {
       haptic("warning");
-      toast("Откройте приложение кнопкой «🪟 Приложение» в боте");
+      toast("Откройте раздел кнопкой меню в чате с ботом");
       return false;
     }
-    if (lines) await ticket(lines, tones);
+    if (lines) await ticket(lines, tones, { caption: CAPTIONS[payload.a] || "СИГНАЛ" });
     haptic("success");
     tg.sendData(JSON.stringify(payload));
     return true;
@@ -141,16 +160,40 @@
     app.append(view);
     window.scrollTo(0, 0);
     if (window.OFFX) OFFX.reveal(view);
+    if (window.OFLive && !OFLive.reduce) {
+      view.classList.add("glitch"); setTimeout(() => view.classList.remove("glitch"), 360);
+      view.querySelectorAll("h1, .kicker").forEach((el, i) => OFLive.decode(el, { delay: 60 + i * 90 }));
+    }
+    dock(name);
     try { stack.length ? tg.BackButton.show() : tg.BackButton.hide(); } catch (e) { }
   }
   function go(name, params) { haptic("light"); render(name, params, true, "fwd"); }
+  // нижний док: главные разделы в одно касание (после входа)
+  const DOCK = [["request", "beam", "Найти"], ["requests", "list", "Заявки"], ["home", "eye", "OMNIFIND"], ["deals", "chat", "Сделки"], ["profile", "user", "Профиль"]];
+  function dock(name) {
+    let bar = document.getElementById("dock");
+    const signed = U.reg && U.ok && U.li !== 0;
+    const show = signed && !["login", "register", "pay", "error", "network"].includes(name);
+    document.body.classList.toggle("has-dock", show);
+    if (!show) { if (bar) bar.hidden = true; return; }
+    if (!bar) {
+      bar = h("nav", { id: "dock" }, DOCK.map(([v, ic, label]) => h("button", { "data-v": v, class: v === "home" ? "core" : "", "data-no-haptic": "1",
+        onclick: () => { if (current && current.name === v) return; haptic("select"); stack.length = 0; render(v, null, false, "fwd"); } },
+        h("span", { class: "ic" }, icon(ic)), h("small", null, label))), h("i", { class: "glow" }));
+      document.body.append(bar);
+    }
+    bar.hidden = false;
+    bar.querySelectorAll("button").forEach((b) => b.classList.toggle("on", b.dataset.v === name));
+    const on = bar.querySelector("button.on"), glow = bar.querySelector(".glow");
+    if (on) { glow.style.left = on.offsetLeft + on.offsetWidth / 2 + "px"; glow.style.opacity = 1; } else glow.style.opacity = 0;
+  }
   function back() { const prev = stack.pop(); if (prev) { haptic("light"); render(prev.name, prev.params, false, "bwd"); } }
 
   // ---------- общие блоки ----------
   function top(withBack) {
     const net = netNow();
     return h("div", { class: "top" },
-      withBack ? h("button", { class: "back", onclick: back }, icon("back"), "НАЗАД")
+      withBack && stack.length ? h("button", { class: "back", onclick: back }, icon("back"), "НАЗАД")
         : h("div", { class: "brand" }, h("div", { class: "logo" }, svg(I.eye, 'style="width:18px;height:18px;color:#ffc65c"')),
           h("div", null, h("b", null, "OMNIFIND"), h("small", null, "НАВИГАЦИЯ · ГАРАНТ", clockEl()))),
       net ? h("div", { class: "pill" }, h("i", { class: "dot" }), netText(h("span"), "СЕТЬ · {n}")) : h("div", { class: "pill" }, h("i", { class: "dot amber" }), "OF·NAV·07"));
@@ -165,7 +208,7 @@
   // пустые экраны: петля маяка из Blender — та же, что в загрузке «сигнал» в чате
   function beaconLoop() {
     return h("video", { class: "beacon", autoplay: true, muted: true, loop: true, playsinline: true,
-      poster: "beacon.jpg?v=13", src: "beacon.mp4?v=13", "aria-hidden": "true" });
+      poster: "beacon.jpg?v=14", src: "beacon.mp4?v=14", "aria-hidden": "true" });
   }
   function stageOf(status) {
     const s = String(status || "").toLowerCase();
@@ -183,19 +226,28 @@
   }
   function steps(n, total) { return h("div", { class: "steps" }, Array.from({ length: total }, (_, i) => h("i", { class: i < n ? "on" : "" }))); }
 
-  async function ticket(lines, tones = []) {
+  async function ticket(lines, tones = [], opts = {}) {
     const sheet = document.getElementById("sheet"); sheet.hidden = false; sheet.innerHTML = "";
-    const eyeCanvas = h("canvas", { class: "eye", style: "width:min(46vw,190px)" });
+    // те же часы из точек, что рисует бот в чате, пока ищет: кадры Blender → знаки Брайля
+    const glyph = h("pre", { class: "glyph", "aria-hidden": "true" });
+    const fill = h("i"), pct = h("b", null, "0%");
     const board = h("div");
     const box = h("div", { class: "ticket panel hud" },
       h("div", { class: "boot-top" }, h("span", null, "OMNIFIND // ТИКЕТ"), h("span", null, new Date().toLocaleTimeString("ru-RU"))),
-      eyeCanvas, board, h("div", { class: "mono" }, "ПЕРЕДАЧА ЧЕРЕЗ TELEGRAM · ЗАЩИЩЕНО"));
+      glyph, h("div", { class: "gbar" }, h("div", { class: "rail" }, fill), pct), board, h("div", { class: "mono" }, "ПЕРЕДАЧА ЧЕРЕЗ TELEGRAM · ЗАЩИЩЕНО"));
     sheet.append(box);
-    const eye = new AsciiEye(eyeCanvas, { base: "assets/" });
-    eye.load().then(() => { eye.locked = true; eye.start(); }).catch(() => { });
+    let clock = null;
+    try { await document.fonts.load("800 40px Unbounded"); } catch (e) { }
+    try { clock = await new OFLive.GlyphClock(glyph, { cols: 22, caption: opts.caption || "СИГНАЛ" }).load(); clock.start(90); } catch (e) { glyph.remove(); }
     const fb = new FlapBoard(board, [], { lines: lines.length, width: 18, size: "mid" });
-    for (let i = 0; i < lines.length; i++) { await fb.set(i, lines[i], tones[i]); haptic("soft"); }
+    for (let i = 0; i < lines.length; i++) {
+      const k = (i + 1) / lines.length;
+      fill.style.width = k * 100 + "%"; pct.textContent = Math.round(k * 100) + "%"; if (clock) clock.progress = k * 0.999;
+      await fb.set(i, lines[i], tones[i]); haptic("soft");
+    }
+    if (clock) clock.progress = 1;
     await sleep(650);
+    if (clock) clock.stop();
   }
 
   // ---------- загрузка ----------
@@ -242,10 +294,11 @@
   const reg = { step: 0, accept: !!U.ok, theme: U.t || "beacon" };
 
   VIEWS.register = () => {
+    if (U.ok && U.reg && reg.step === 0) return VIEWS.login();          // уже зарегистрирован — просто войти
     const v = h("div");
     v.append(top(false));
     if (reg.step === 0) {
-      const video = h("video", { autoplay: true, muted: true, loop: true, playsinline: true, poster: "intro.jpg?v=13", src: "intro.mp4?v=13" });
+      const video = h("video", { autoplay: true, muted: true, loop: true, playsinline: true, poster: "intro.jpg?v=14", src: "intro.mp4?v=14" });
       video.muted = true;
       v.append(
         h("div", { class: "hero" }, video, h("div", { class: "shade" }),
@@ -257,7 +310,9 @@
           h("div", { class: "stat" }, netNow() ? netText(h("b"), "{n}") : h("b", null, "—"), h("span", null, "исполнителей в сети")),
           h("div", { class: "stat" }, h("b", null, "0 ₽"), h("span", null, "комиссия для вас")),
           h("div", { class: "stat" }, h("b", null, "100%"), h("span", null, "под гарантом"))),
-        h("div", { class: "actions" }, h("button", { class: "btn primary", onclick: () => { reg.step = 1; render("register", null, false); } }, "Начать регистрацию", icon("arrow"))));
+        h("div", { class: "actions" }, h("button", { class: "btn primary", onclick: () => { reg.step = 1; render("register", null, false); } }, "Начать регистрацию", icon("arrow")),
+          h("div", { class: "pair" }, h("button", { class: "btn ghost", onclick: () => go("rules") }, "Правила"),
+            h("button", { class: "btn ghost", onclick: () => { reg.step = 0; render("login", null, false); } }, "Уже есть ID — войти"))));
     } else if (reg.step === 1) {
       const check = h("button", { class: "check" + (reg.accept ? " on" : "") }, h("span", { class: "box" }), "Принимаю правила OMNIFIND");
       const next = h("button", { class: "btn primary", disabled: !reg.accept, onclick: () => { reg.step = 2; render("register", null, false); } }, "Дальше", icon("arrow"));
@@ -305,18 +360,29 @@
       h("span", null, "КОНТАКТЫ СКРЫТЫ"), netNow() ? h("span", null, netText(h("span"), "СЕТЬ {n}")) : null, h("span", null, "ВЫ ВЫБИРАЕТЕ ЛУЧШЕЕ ПРЕДЛОЖЕНИЕ")].filter(Boolean);
     const track = h("div", { class: "track" }, tickItems, tickItems.map((x) => x.cloneNode(true)));
     const ico = (n) => h("div", { class: "ico" }, icon(n));
-    v.append(top(false),
+    const tbg = (n) => h("i", { class: "tile-bg", style: `background-image:url(hero/${n}.jpg?v=14)` });
+    const feed = OFLive.term((i) => {
+      const n = netNow(), q = reqs[i % Math.max(1, reqs.length)], d = deals[i % Math.max(1, deals.length)];
+      const lines = [n ? `сеть: ${fmtNet(n)} узлов на связи` : "сеть OMNIFIND: связь установлена", "гарант: активен · деньги под защитой",
+        q ? `сигнал ${q[0]}: ${q[2] ? q[2] + " предл." : "в эфире"}` : "сигналов в эфире: 0 · нажмите «Найти»",
+        d ? `сделка ${d[1]}: ${clean(d[2]).toLowerCase()}` : "канал сделок: тишина", "контакты: скрыты · шифрование: вкл",
+        `время на маяке: ${new Date().toLocaleTimeString("ru-RU")}`];
+      return lines[i % lines.length];
+    }, { max: 3, every: 2600 });
+    v.append(top(false), OFLive.hero("home", { video: true, code: "OF·NAV·07", tag: "МАЯК · 360°" }), feed,
       h("div", { class: "hello" }, h("div", null, h("div", { class: "mono" }, greet.toUpperCase()), h("h1", { style: "margin:6px 0 12px" }, OFCard.displayName(U.nm))),
         h("div", { class: "when" }, U.p ? OFCard.pidDisplay(U.p) : "", h("br"), U.since ? "С " + U.since : "")),
       card.el,
       h("div", { class: "ticker" }, track),
       h("div", { class: "tiles" },
-        h("button", { class: "tile primary", onclick: () => go("request") }, h("i", { class: "radar" }), ico("beam"), h("b", null, "Найти"), h("span", null, "новая заявка · сигнал в сеть")),
-        h("button", { class: "tile", onclick: () => go("requests") }, ico("list"), h("b", null, "Заявки"), h("span", null, reqs.length ? `${reqs.length} в эфире` : "пока нет"),
+        h("button", { class: "tile primary", onclick: () => go("request") }, tbg("request"), h("i", { class: "radar" }), ico("beam"), h("b", null, "Найти"), h("span", null, "новая заявка · сигнал в сеть")),
+        h("button", { class: "tile", onclick: () => go("requests") }, tbg("requests"), ico("list"), h("b", null, "Заявки"), h("span", null, reqs.length ? `${reqs.length} в эфире` : "пока нет"),
           reqs.length ? h("span", { class: "big", "data-count": reqs.length }, "0") : null),
-        h("button", { class: "tile", onclick: () => go("deals") }, ico("chat"), h("b", null, "Сделки"), h("span", null, `${deals.length} ${plural(deals.length, "активная", "активные", "активных")}`),
+        h("button", { class: "tile", onclick: () => go("deals") }, tbg("deals"), ico("chat"), h("b", null, "Сделки"), h("span", null, `${deals.length} ${plural(deals.length, "активная", "активные", "активных")}`),
           unread ? h("span", { class: "badge" }, unread) : deals.length ? h("span", { class: "big", "data-count": deals.length }, "0") : null),
-        h("button", { class: "tile", onclick: () => go("profile") }, ico("palette"), h("b", null, "Профиль"), h("span", null, "карта, стиль, коллекция")),
+        h("button", { class: "tile", onclick: () => go("profile") }, tbg("profile"), ico("palette"), h("b", null, "Профиль"), h("span", null, "карта, стиль, коллекция")),
+        h("button", { class: "tile", onclick: () => go("help") }, tbg("help"), ico("help"), h("b", null, "Помощь"), h("span", null, "как всё устроено · поддержка")),
+        h("button", { class: "tile", onclick: () => go("rules") }, tbg("rules"), ico("shield"), h("b", null, "Правила"), h("span", null, "гарант, приватность, споры")),
         U.adm ? h("button", { class: "tile wide", onclick: () => go("network") }, h("div", { class: "ava", style: "width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:rgba(61,220,151,.12);color:var(--green)" }, icon("net")),
           h("div", { style: "flex:1" }, h("b", null, "Сеть исполнителей"), DATA && (DATA.nb || DATA.net) ? netText(h("span"), `${fmtNet(DATA.nb || DATA.net)} реально · клиенты видят {n}`) : h("span", null, "скрыта от клиентов")), icon("arrow")) : null));
     if (deals.length) v.append(h("div", { class: "section" }, h("div", { class: "section-head" }, h("span", { class: "mono" }, "АКТИВНЫЕ СДЕЛКИ"), h("span", { class: "mono amber" }, deals.length)), dealList(deals.slice(0, 3))));
@@ -336,8 +402,9 @@
   }
   function reqList(reqs) {
     if (!reqs.length) return h("div", { class: "empty" }, beaconLoop(), h("div", null, "Заявок пока нет. Нажмите «Найти» — сигнал уйдёт в сеть."));
-    return h("div", { class: "list" }, reqs.map(([code, status, offers, budget, cat, desc]) =>
-      h("div", { class: "row" }, h("div", { class: "ava", style: "background:rgba(255,198,92,.1);color:var(--amber)" }, icon("beam")),
+    return h("div", { class: "list" }, reqs.map(([code, status, offers, budget, cat, desc, id]) =>
+      h(id ? "button" : "div", { class: "row", onclick: id ? () => send({ a: "page", to: "req", id }, ["ЗАЯВКА", code, offers ? `${offers} ПРЕДЛОЖ.` : "В ЭФИРЕ", "ОТКРЫВАЮ"], [null, "ink", "cyan", "green"]) : null },
+        h("div", { class: "ava", style: "background:rgba(255,198,92,.1);color:var(--amber)" }, icon("beam")),
         h("div", { class: "body" },
           h("div", { class: "title" }, h("span", null, desc || cat || code), h("span", { class: "chip " + (offers ? "green" : "cyan") }, offers ? `${offers} предл.` : clean(status))),
           h("div", { class: "sub" }, offers ? "" : h("span", { class: "live-dot" }), `${code} · до ${money(budget)}${cat ? " · " + clean(cat) : ""}`)))));
@@ -351,16 +418,19 @@
         s("3", "Оплата в гарант", "Карта, СБП или крипта. Деньги замораживаются.", true),
         s("4", "Получение", "Подтверждаете — исполнитель получает выплату.", false))));
   }
+  const hhmm = (ts) => ts ? new Date(ts * 1000).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" }) : "—";
   function foot() {
-    const ts = DATA && DATA.ts ? new Date(DATA.ts * 1000).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" }) : "—";
-    return h("div", { class: "foot mono dim" }, `ДАННЫЕ НА ${ts} · OMNIFIND v5`);
+    const old = Math.min(...[STALE.q, STALE.dl].filter(Boolean));
+    return h("div", { class: "foot mono dim" }, `ДАННЫЕ НА ${hhmm(DATA && DATA.ts)}${isFinite(old) ? " · СПИСКИ НА " + hhmm(old) : ""} · OMNIFIND v6`);
   }
 
-  VIEWS.deals = () => h("div", null, top(true), h("div", { class: "mono amber" }, "СДЕЛКИ"), h("h1", { style: "margin:6px 0 16px" }, "Чаты сделок"),
+  VIEWS.deals = () => h("div", null, top(true),
+    OFLive.hero("deals", { video: true, code: "OF·DEAL", tag: "КАНАЛ ЗАЩИЩЁН", kicker: "СДЕЛКИ", title: "Чаты сделок" }),
     dealList((DATA && DATA.dl) || []),
     h("div", { class: "actions" }, h("button", { class: "btn ghost", onclick: () => send({ a: "page", to: "deals" }) }, "Все сделки и архив в боте")));
 
-  VIEWS.requests = () => h("div", null, top(true), h("div", { class: "mono amber" }, "ЗАЯВКИ"), h("h1", { style: "margin:6px 0 16px" }, "Ваши заявки"),
+  VIEWS.requests = () => h("div", null, top(true),
+    OFLive.hero("requests", { video: true, code: "OF·SIG", tag: "СИГНАЛЫ В ЭФИРЕ", kicker: "ЗАЯВКИ", title: "Ваши заявки" }),
     reqList((DATA && DATA.q) || []),
     h("div", { class: "actions" }, h("button", { class: "btn primary", onclick: () => go("request") }, "Новая заявка", icon("beam")),
       h("button", { class: "btn ghost", onclick: () => send({ a: "page", to: "my" }) }, "Предложения и детали в боте")));
@@ -446,7 +516,7 @@
         ["ТИКЕТ СФОРМИРОВАН", "БЮДЖЕТ " + money(f.budget).replace(" ₽", "₽"), net ? "СЕТЬ " + fmtNet(net) : "СЕТЬ OMNIFIND", "СИГНАЛ В ЭФИРЕ"], [null, "ink", "cyan", "green"]);
     };
     valid();
-    return h("div", null, top(true), h("div", { class: "mono amber" }, "НОВАЯ ЗАЯВКА"), h("h1", { style: "margin:6px 0 4px" }, "Что найдём?"),
+    return h("div", null, top(true), OFLive.hero("request", { video: true, code: "OF·RADAR", tag: "ОХВАТ 360°", kicker: "НОВАЯ ЗАЯВКА", title: "Что найдём?" }),
       h("p", { class: "lead" }, "Сигнал уйдёт в сеть исполнителей — вы выберете лучшее предложение."),
       h("div", { class: "field" }, h("label", null, h("span", { class: "mono" }, "ОПИСАНИЕ"), counter), desc),
       h("div", { class: "field" }, h("label", null, h("span", { class: "mono" }, "БЮДЖЕТ")), h("div", { class: "money-input" }, amount, h("span", null, "₽")), range.el, quick),
@@ -505,7 +575,130 @@
         grid, note, h("div", { class: "actions" }, apply)),
       h("div", { class: "section" }, h("div", { class: "list" },
         h("button", { class: "row", onclick: () => send({ a: "page", to: "profile" }) }, h("div", { class: "ava", style: "background:var(--panel2)" }, icon("user")), h("div", { class: "body" }, h("div", { class: "title" }, "Профиль в боте"), h("div", { class: "sub" }, "анимация карты, фон чата, кабинет исполнителя"))),
-        h("button", { class: "row", onclick: () => send({ a: "page", to: "support" }) }, h("div", { class: "ava", style: "background:var(--panel2)" }, icon("help")), h("div", { class: "body" }, h("div", { class: "title" }, "Поддержка"), h("div", { class: "sub" }, "вопрос администратору OMNIFIND"))))),
+        h("button", { class: "row", onclick: () => send({ a: "page", to: "support" }) }, h("div", { class: "ava", style: "background:var(--panel2)" }, icon("help")), h("div", { class: "body" }, h("div", { class: "title" }, "Поддержка"), h("div", { class: "sub" }, "вопрос администратору OMNIFIND"))),
+        h("button", { class: "row danger", onclick: logout }, h("div", { class: "ava", style: "background:rgba(255,92,122,.1);color:var(--red)" }, icon("back")), h("div", { class: "body" }, h("div", { class: "title" }, "Выйти из OMNIFIND"), h("div", { class: "sub" }, "до следующего входа останутся только «Войти», «Регистрация» и «Правила»"))))),
+      foot());
+  };
+
+  function logout() {
+    const go = () => send({ a: "logout" }, ["ВЫХОД", OFCard.displayName(U.nm).toUpperCase().slice(0, 18), "СЕССИЯ ЗАКРЫТА"], [null, "ink", "amber"]);
+    haptic("warning");
+    try { tg.showConfirm("Выйти из OMNIFIND? Заявки и сделки сохранятся — войти можно в любой момент.", (ok) => { if (ok) go(); }); }
+    catch (e) { if (confirm("Выйти из OMNIFIND?")) go(); }
+  }
+
+  // ---------- вход: удержание — скан глаза ----------
+  VIEWS.login = () => {
+    const v = h("div", { class: "login" });
+    v.append(top(false));
+    if (!U.ok) {
+      v.append(OFLive.hero("rules", { code: "OF·GATE", tag: "ДОСТУП ЗАКРЫТ", kicker: "ВХОД", title: "Сначала регистрация" }),
+        h("p", { class: "lead" }, "ID ещё не выдан. Регистрация — два шага: правила и ваша ID-карта. Меньше минуты."),
+        h("div", { class: "actions" }, h("button", { class: "btn primary", onclick: () => { reg.step = 0; U.reg = 0; render("register", null, false); } }, "Регистрация", icon("arrow")),
+          h("button", { class: "btn ghost", onclick: () => go("rules") }, "Правила")));
+      return v;
+    }
+    const video = h("video", { class: "login-bg", autoplay: true, muted: true, loop: true, playsinline: true, poster: "intro.jpg?v=14", src: "intro.mp4?v=14" });
+    video.muted = true;
+    const eyeCanvas = h("canvas", { class: "eye", style: "width:min(64vw,260px)" });
+    const C = 2 * Math.PI * 46;
+    const ring = h("span", { html: `<svg viewBox="0 0 100 100" class="hold-ring"><circle class="bg" cx="50" cy="50" r="46"/><circle class="fg" cx="50" cy="50" r="46" stroke-dasharray="${C}" stroke-dashoffset="${C}"/></svg>` }).firstChild;
+    const fg = ring.querySelector(".fg");
+    const status = h("div", { class: "mono kicker" }, "УДЕРЖИВАЙТЕ — СКАН ЛИЧНОСТИ");
+    const btn = h("button", { class: "hold", "data-no-haptic": "1" }, ring, h("span", { class: "hold-in" }, svg(I.eye, 'style="width:30px;height:30px"'), h("b", null, "ВОЙТИ")));
+    let eye = null, t0 = 0, raf = 0, done = false, lastStep = -1;
+    const HOLD = 1150;
+    const reset = () => { cancelAnimationFrame(raf); if (done) return; fg.setAttribute("stroke-dashoffset", C); btn.classList.remove("on"); status.textContent = "УДЕРЖИВАЙТЕ — СКАН ЛИЧНОСТИ"; status.className = "mono kicker"; if (eye) eye.locked = false; };
+    const step = (now) => {
+      const k = Math.min(1, (now - t0) / HOLD);
+      fg.setAttribute("stroke-dashoffset", C * (1 - k));
+      const st = Math.floor(k * 10); if (st !== lastStep) { lastStep = st; haptic(st % 3 ? "select" : "light"); }
+      status.textContent = k < 0.35 ? "СКАН СЕТЧАТКИ…" : k < 0.7 ? "СВЕРКА С ID " + (U.p ? OFCard.pidDisplay(U.p) : "") : "ПОДПИСЬ TELEGRAM…";
+      if (k < 1) { raf = requestAnimationFrame(step); return; }
+      done = true; btn.classList.add("ok"); status.textContent = "ДОСТУП РАЗРЕШЁН"; status.className = "mono kicker green";
+      if (eye) eye.locked = true;
+      haptic("success");
+      setTimeout(() => send({ a: "login" }, ["СКАН ЗАВЕРШЁН", OFCard.displayName(U.nm).toUpperCase().slice(0, 18), U.p ? "ID " + U.p : "ID ПОДТВЕРЖДЁН", "ДОСТУП РАЗРЕШЁН"], [null, "ink", "cyan", "green"])
+        .then((ok) => { if (!ok) { done = false; btn.classList.remove("ok"); reset(); } }), 380);
+    };
+    btn.addEventListener("pointerdown", (e) => { if (done) return; e.preventDefault(); try { btn.setPointerCapture(e.pointerId); } catch (err) { } btn.classList.add("on"); t0 = performance.now(); lastStep = -1; raf = requestAnimationFrame(step); });
+    btn.addEventListener("pointerup", reset); btn.addEventListener("pointercancel", reset); btn.addEventListener("contextmenu", (e) => e.preventDefault());
+    setTimeout(async () => { try { eye = new AsciiEye(eyeCanvas, { base: "assets/" }); await eye.load(); eye.follow(window); eye.start(); } catch (e) { eye = null; } }, 40);
+    v.append(h("div", { class: "login-stage" }, video, h("div", { class: "shade" }), eyeCanvas),
+      h("div", { class: "mono amber kicker", style: "text-align:center;margin-top:4px" }, "OMNIFIND · ВХОД"),
+      h("h1", { style: "text-align:center;margin:8px 0 2px" }, OFCard.displayName(U.nm)),
+      h("div", { class: "mono", style: "text-align:center" }, U.p ? OFCard.pidDisplay(U.p) : "ID ВЫДАН"),
+      h("div", { class: "hold-wrap" }, btn, status),
+      h("div", { class: "pair" }, h("button", { class: "btn ghost", onclick: () => go("rules") }, "Правила"), h("button", { class: "btn ghost", onclick: () => go("help") }, "Как это работает")));
+    return v;
+  };
+
+  // ---------- правила: тот же текст, что в боте (параметры — от администратора) ----------
+  VIEWS.rules = () => {
+    const rl = (DATA && DATA.rl) || { ar: 72, sm: 3, mh: 24, cf: 0 };
+    const full = [
+      ["Навигатор и гарант", "OMNIFIND соединяет покупателя с исполнителями и хранит оплату до подтверждения."],
+      ["Бюджет заранее", "Предложение и счёт выше вашего бюджета невозможны."],
+      ["Честно и законно", "Заявки, похожие на запрещённое, перед публикацией смотрит модератор OMNIFIND."],
+      rl.cf ? ["Только через гарант", `Контакты, ссылки, реквизиты и оплата мимо гаранта в чатах блокируются. Телефон для доставки — после оплаты. ${rl.sm} ${plural(rl.sm, "нарушение", "нарушения", "нарушений")} — ограничение на ${rl.mh} ч.`]
+        : ["Оплата через гарант", "Прямо в чате сделки: деньги защищены, пока вы не получите своё."],
+      ["Время на проверку", `После отметки «выполнено» у покупателя ${rl.ar} ч, чтобы подтвердить получение или открыть спор. Затем оплата переходит исполнителю автоматически.`],
+      ["Споры", "Решает арбитр OMNIFIND по переписке сделки — она хранится именно для этого."],
+      ["Приватность", "Заказ выполняет OMNIFIND от лица организации. Исполнитель видит только имя покупателя — без аккаунта и @."],
+      ["Уважение", "Оскорбления, спам и обман — бессрочная блокировка."],
+    ];
+    const acc = h("div", { class: "acc" }, full.map(([b, t], i) => {
+      const body = h("div", { class: "acc-body" }, t);
+      const row = h("button", { class: "acc-row", "data-no-haptic": "1", onclick: () => { const on = row.classList.toggle("on"); haptic("select"); if (on) OFLive.decode(body, { duration: 420 }); } },
+        h("i", { class: "acc-n" }, String(i + 1).padStart(2, "0")), h("b", null, b), h("span", { class: "acc-x" }, "+"), body);
+      return row;
+    }));
+    const signed = U.ok && U.reg;
+    return h("div", null, top(true),
+      OFLive.hero("rules", { code: "OF·LAW", tag: "8 ПУНКТОВ", kicker: "ПРАВИЛА", title: "Правила OMNIFIND" }),
+      h("div", { class: "panel hud three" },
+        h("div", { class: "mono amber" }, "ГЛАВНОЕ — В ТРЁХ СТРОКАХ"),
+        h("div", { class: "line3" }, h("i", null, "01"), "Вы называете бюджет — дороже вам не предложат."),
+        h("div", { class: "line3" }, h("i", null, "02"), "Исполнитель скрыт за OMNIFIND, оплата — только через гарант."),
+        h("div", { class: "line3" }, h("i", null, "03"), "Деньги уходят исполнителю только после вашего «получил».")),
+      h("div", { class: "section" }, h("div", { class: "section-head" }, h("span", { class: "mono" }, "ПОЛНОСТЬЮ"), h("span", { class: "mono amber" }, "НАЖМИТЕ НА ПУНКТ")), acc),
+      h("div", { class: "actions" }, signed ? h("button", { class: "btn ghost", onclick: () => stack.length ? back() : render("home", null, false) }, "Понятно")
+        : h("button", { class: "btn primary", onclick: () => { reg.accept = true; reg.step = 2; render("register", null, false); } }, "Принимаю — к ID-карте", icon("arrow"))),
+      foot());
+  };
+
+  // ---------- помощь: как устроено, частые вопросы, поддержка ----------
+  VIEWS.help = () => {
+    const rl = (DATA && DATA.rl) || { ar: 72 };
+    const s = (n, b, t) => h("div", { class: "tl on" }, h("i", null, n), h("div", null, h("b", null, b), h("div", { class: "muted", style: "font-size:12.5px" }, t)));
+    const faq = [
+      ["Сколько это стоит?", "Для покупателя комиссия 0 ₽. Вы платите ровно сумму счёта — она не может быть выше вашего бюджета."],
+      ["Как защищены деньги?", "Оплата уходит в гарант OMNIFIND и ждёт, пока вы не подтвердите получение. Если что-то не так — спор в чате сделки, решает арбитр."],
+      ["Кто видит мои данные?", "Исполнитель видит только имя. Фамилия, фото и @username скрыты, переписка идёт через OMNIFIND."],
+      ["Чем можно оплатить?", "Картой, по СБП или криптовалютой — прямо в чате сделки, через гарант."],
+      ["Когда придут предложения?", "Бот пришлёт каждое предложение сразу, как оно появится, — следить не нужно. Живая карточка заявки покажет, кто принял сигнал."],
+      ["Исполнитель пропал — что делать?", `Деньги в гаранте. После отметки «выполнено» у вас ${rl.ar} ч на проверку; если что-то не так — откройте спор в чате сделки.`],
+    ];
+    const acc = h("div", { class: "acc" }, faq.map(([q, a]) => {
+      const body = h("div", { class: "acc-body" }, a);
+      const row = h("button", { class: "acc-row", "data-no-haptic": "1", onclick: () => { const on = row.classList.toggle("on"); haptic("select"); if (on) OFLive.decode(body, { duration: 420 }); } },
+        h("i", { class: "acc-n" }, "?"), h("b", null, q), h("span", { class: "acc-x" }, "+"), body);
+      return row;
+    }));
+    return h("div", null, top(true),
+      OFLive.hero("help", { code: "OF·NAV", tag: "КУРС ПРОЛОЖЕН", kicker: "ПОМОЩЬ", title: "Как это работает" }),
+      h("div", { class: "panel hud" }, h("div", { class: "timeline" },
+        s("1", "Заявка", "Пишете, что нужно, и бюджет — своими словами."),
+        s("2", "Сигнал", "Уходит в магазины и к исполнителям — живая карточка покажет, кто его принял."),
+        s("3", "Предложения", "Цена, срок, рейтинг. Можно задать вопрос или предложить свою цену."),
+        s("4", "Чат сделки", "Выбираете — бот открывает отдельный чат, контакты скрыты."),
+        s("5", "Оплата", "Исполнитель выставляет счёт, вы платите прямо в чате."),
+        s("6", "Гарант", "Деньги ждут, пока вы не подтвердите получение."))),
+      h("div", { class: "section" }, h("div", { class: "section-head" }, h("span", { class: "mono" }, "ЧАСТЫЕ ВОПРОСЫ")), acc),
+      h("div", { class: "actions" },
+        h("button", { class: "btn primary", onclick: () => send({ a: "page", to: "support" }, ["ПОДДЕРЖКА", "КАНАЛ ОТКРЫТ"], [null, "green"]) }, "Написать в поддержку", icon("chat")),
+        h("div", { class: "pair" }, h("button", { class: "btn ghost", onclick: () => go("rules") }, "Правила"),
+          h("button", { class: "btn ghost", onclick: () => send({ a: "page", to: "help" }) }, "Помощь в боте"))),
       foot());
   };
 
@@ -609,6 +802,7 @@
 
   // ---------- старт ----------
   (async function main() {
+    try { if (window.OFLive && !OFLive.reduce) OFLive.Space(document.getElementById("space")); } catch (e) { }
     await initTelegram();
     const ready = boot();
     await ready;
