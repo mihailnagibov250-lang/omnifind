@@ -725,64 +725,59 @@
   VIEWS.pay = () => {
     const p = DATA || {};
     const v = h("div");
-    const crypto = p.g === "crypto";
     v.append(h("div", { class: "top" },
-      h("div", { class: "brand" }, h("div", { class: "logo" }, svg(I.shield, 'style="width:18px;height:18px;color:#a0b6ce"')), h("div", null, h("b", null, "ОПЛАТА"), h("small", null, "ГАРАНТ OMNIFIND"))),
+      h("div", { class: "brand" }, h("div", { class: "logo" }, svg(I.shield, 'style="width:18px;height:18px;color:#eef1f5"')), h("div", null, h("b", null, "ОПЛАТА"), h("small", null, "ГАРАНТ OMNIFIND"))),
       h("div", { class: "pill" }, h("i", { class: "dot" }), p.c || "—")));
-    const amountEl = h("div", { class: "amount" }, "0 ", h("small", null, "₽"));
-    v.append(h("div", { class: "mono" }, `${p.mt || ""}${p.dc ? " · СДЕЛКА " + p.dc : ""}`), h("div", { class: "spacer" }), amountEl);
-    if (crypto) v.append(h("div", { class: "crypto" }, `${p.ca} ${p.cur}`), h("div", { class: "muted", style: "font-size:13px;margin-top:4px" }, `сеть ${p.nw} · курс 1 ${p.cur} = ${money(Math.round(p.rate || 0))}`));
+    v.append(h("div", { class: "mono" }, `${p.mt || ""}${p.dc ? " · СДЕЛКА " + p.dc : ""}`), h("div", { class: "spacer" }));
+    // главное — точная сумма в монете: по ней бот находит перевод
+    const amountEl = h("div", { class: "amount" }, String(p.ca || "0"), h("small", null, " " + (p.cur || "")));
+    v.append(amountEl, h("div", { class: "muted", style: "font-size:13px;margin-top:6px" },
+      `= ${money(p.a || 0)} · курс 1 ${p.cur} = ${money(Math.round(p.rate || 0))}`),
+      h("div", { class: "muted", style: "font-size:13px;margin-top:2px" }, `Сеть · ${p.nw || "—"}`));
     if (p.it) v.append(h("div", { class: "preview-line" }, h("div", { class: "mono" }, "ЗА ЧТО"), h("div", { style: "margin-top:4px;font-weight:600" }, p.it)));
-    // счётчик суммы
-    (async () => { const target = p.a || 0; for (let i = 1; i <= 24; i++) { amountEl.firstChild.textContent = Math.round(target * (1 - Math.pow(1 - i / 24, 3))).toLocaleString("ru-RU").replace(/ /g, " ") + " "; await sleep(28); } })();
 
-    if (p.qr && (crypto || p.m === "sbp")) {
+    if (p.qr) {
       const c = h("canvas");
       v.append(h("div", { class: "qr-frame" }, h("div", { class: "qr-wrap" }, c, h("div", { class: "beam" }))),
-        h("div", { class: "mono", style: "text-align:center" }, crypto ? "СКАНИРУЙТЕ В КОШЕЛЬКЕ" : "СКАНИРУЙТЕ В ПРИЛОЖЕНИИ БАНКА"));
+        h("div", { class: "mono", style: "text-align:center" }, "QR — АДРЕС КОШЕЛЬКА · СУММУ ВВЕДИТЕ ТОЧНО"));
       drawQR(c, p.qr);
-    } else if (p.m === "card") {
-      v.append(h("div", { class: "panel hud green", style: "margin-top:18px;text-align:center;padding:26px 16px" },
-        svg('<rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 9.5h19M6 15h4"/>', 'style="width:54px;height:54px;color:#4cc38a"'),
-        h("h3", { style: "margin-top:10px" }, "Защищённая форма банка"),
-        h("div", { class: "muted", style: "font-size:13px;margin-top:4px" }, "Данные карты вводятся только на стороне банка — OMNIFIND их не видит.")));
     }
     const rows = h("div", { class: "list", style: "margin-top:14px" });
-    if (p.addr) rows.append(h("button", { class: "copy", onclick: () => copy(p.addr, crypto ? "Адрес скопирован" : "Ссылка скопирована") }, h("code", null, p.addr), h("span", { class: "mono cyan" }, "КОПИРОВАТЬ")));
-    if (crypto) rows.append(h("button", { class: "copy", onclick: () => copy(String(p.ca), "Сумма скопирована") }, h("code", null, `${p.ca} ${p.cur}`), h("span", { class: "mono cyan" }, "СУММА")));
-    if (p.memo) rows.append(h("div", { class: "warn" }, h("b", null, "Комментарий (memo) обязателен: "), h("code", null, p.memo)),
-      h("button", { class: "copy", onclick: () => copy(p.memo, "Memo скопирован") }, h("code", null, p.memo), h("span", { class: "mono cyan" }, "MEMO")));
+    if (p.addr) rows.append(h("button", { class: "copy", onclick: () => copy(p.addr, "Адрес скопирован") }, h("code", null, p.addr), h("span", { class: "mono" }, "АДРЕС")));
+    rows.append(h("button", { class: "copy", onclick: () => copy(String(p.ca), "Сумма скопирована") }, h("code", null, `${p.ca} ${p.cur}`), h("span", { class: "mono" }, "СУММА")));
+    if (p.memo) rows.append(h("button", { class: "copy", onclick: () => copy(p.memo, "Комментарий скопирован") }, h("code", null, p.memo), h("span", { class: "mono" }, "КОММЕНТАРИЙ")));
     v.append(rows);
+    if (p.hint) v.append(h("div", { class: "warn" }, h("b", null, "Сеть: "), p.hint));
+    if (p.lk) v.append(h("div", { class: "actions", style: "margin-top:12px" }, h("button", { class: "btn", onclick: () => { haptic("light"); try { tg.openLink(p.lk); } catch (e) { location.href = p.lk; } } }, "Открыть в Tonkeeper")));
 
-    // таймер
+    // таймер окна: курс держится до конца
     const C = 2 * Math.PI * 27;
     const fg = document.createElementNS("http://www.w3.org/2000/svg", "circle");
     const ring = document.createElementNS("http://www.w3.org/2000/svg", "svg"); ring.setAttribute("viewBox", "0 0 64 64"); ring.setAttribute("class", "ring");
     const bg = document.createElementNS("http://www.w3.org/2000/svg", "circle");
     for (const c of [bg, fg]) { c.setAttribute("cx", 32); c.setAttribute("cy", 32); c.setAttribute("r", 27); }
     bg.setAttribute("class", "bg"); fg.setAttribute("class", "fg"); fg.setAttribute("stroke-dasharray", C); ring.append(bg, fg);
-    const tText = h("div", { class: "t" }, "--:--"), tSub = h("div", { class: "mono" }, "ДО КОНЦА ОКНА");
+    const tText = h("div", { class: "t" }, "--:--"), tSub = h("div", { class: "mono" }, "КУРС ЗАФИКСИРОВАН");
     v.append(h("div", { class: "panel", style: "margin-top:14px" }, h("div", { class: "timer" }, ring, h("div", null, tText, tSub))));
     const total = Math.max(60, (p.x || 0) - (p.cr || 0));
     const tick = () => {
       const left = Math.max(0, (p.x || 0) - Math.floor(Date.now() / 1000));
       tText.textContent = `${String(Math.floor(left / 60)).padStart(2, "0")}:${String(left % 60).padStart(2, "0")}`;
       fg.setAttribute("stroke-dashoffset", C * (1 - left / total));
-      if (left <= 0) { tSub.textContent = "ОКНО ЗАКРЫТО · СОЗДАЙТЕ НОВЫЙ ПЛАТЁЖ В ЧАТЕ"; tSub.className = "mono red"; fg.style.stroke = "var(--red)"; return; }
-      if (left < 120) fg.style.stroke = "var(--amber)";
+      if (left <= 0) { tSub.textContent = "ОКНО ЗАКРЫТО · УЖЕ ПЕРЕВЕЛИ — БОТ ЗАЧТЁТ"; tSub.className = "mono red"; fg.style.stroke = "var(--red)"; return; }
       setTimeout(tick, 1000);
     };
     tick();
 
     const s = (n, b, t, on) => h("div", { class: "tl" + (on ? " on" : "") }, h("i", null, n), h("div", null, h("b", null, b), h("div", { class: "muted", style: "font-size:12.5px" }, t)));
-    v.append(h("div", { class: "section" }, h("div", { class: "section-head" }, h("span", { class: "mono" }, "ЧТО ДАЛЬШЕ")),
-      h("div", { class: "panel hud cyan" }, h("div", { class: "timeline" },
-        s("1", crypto ? "Переведите ровно эту сумму" : "Оплатите", crypto ? `Одним платежом, в сети ${p.nw}.` : "Банк покажет получателя и сумму.", true),
-        s("2", "Платёж подтвердится", "Бот сообщит сам — «Проверить» в чате ускорит.", false),
+    v.append(h("div", { class: "section" }, h("div", { class: "section-head" }, h("span", { class: "mono" }, "ПОРЯДОК")),
+      h("div", { class: "panel hud" }, h("div", { class: "timeline" },
+        s("1", `Переведите ровно ${p.ca} ${p.cur}`, `Одним переводом в сети ${p.nw}. Комиссию сети платит отправитель.`, true),
+        s("2", "Бот найдёт перевод сам", `Обычно ${p.eta || "несколько минут"}. Не нашёл — «Я оплатил» в чате.`, false),
         s("3", "Деньги в гаранте", "Исполнитель получит их только после вашего подтверждения.", false)))));
-    if (p.test) v.append(h("div", { class: "tape" }, "ТЕСТОВЫЙ РЕЖИМ · ПРОВАЙДЕР НЕ ПОДКЛЮЧЁН · РЕКВИЗИТЫ НЕ НАСТОЯЩИЕ"));
+    if (p.test) v.append(h("div", { class: "tape" }, "ТЕСТОВЫЙ РЕЖИМ · РЕКВИЗИТЫ НЕ НАСТОЯЩИЕ"));
     v.append(h("div", { class: "actions" }, h("button", { class: "btn primary", onclick: () => { haptic("light"); try { tg.close(); } catch (e) { history.back(); } } }, "Вернуться в чат")),
-      h("div", { class: "foot mono dim" }, "OMNIFIND НЕ ХРАНИТ ДАННЫЕ КАРТ"));
+      h("div", { class: "foot mono dim" }, "ЗАЧИСЛЕНИЕ ПО ДАННЫМ БЛОКЧЕЙНА"));
     return v;
   };
 
@@ -799,7 +794,7 @@
   }
 
   VIEWS.error = () => h("div", null, top(false), h("div", { class: "panel hud", style: "margin-top:20px" },
-    h("h2", null, "Откройте из бота"), h("p", { class: "lead" }, "Это приложение OMNIFIND открывается кнопкой «🪟 Приложение» в чате с ботом.")));
+    h("h2", null, "Откройте из бота"), h("p", { class: "lead" }, "Это приложение OMNIFIND открывается кнопкой «OMNIFIND» в чате с ботом.")));
 
   // ---------- старт ----------
   (async function main() {
