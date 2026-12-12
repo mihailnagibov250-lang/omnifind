@@ -115,7 +115,7 @@
   function hue(s) { let x = 0; for (const c of String(s)) x = (x * 31 + c.charCodeAt(0)) >>> 0; return x % 360; }
   function ava(name) {
     const a = hue(name), b = (a + 70) % 360;
-    return h("div", { class: "ava", style: `background:linear-gradient(135deg,hsl(${a} 80% 62%),hsl(${b} 70% 42%));color:#070a12;font-family:var(--display);font-weight:700` },
+    return h("div", { class: "ava", style: `background:linear-gradient(135deg,hsl(${a} 9% 80%),hsl(${b} 7% 46%));color:#0a0b0d;font-family:var(--display);font-weight:700` },
       (String(name || "?").replace(/^OMNIFIND · /, "")[0] || "?").toUpperCase());
   }
 
@@ -125,7 +125,7 @@
     tg = window.Telegram && window.Telegram.WebApp;
     if (!tg) return;
     try { tg.ready(); tg.expand(); } catch (e) { }
-    try { tg.setHeaderColor("#05070d"); tg.setBackgroundColor("#05070d"); tg.setBottomBarColor && tg.setBottomBarColor("#05070d"); } catch (e) { }
+    try { tg.setHeaderColor("#060709"); tg.setBackgroundColor("#060709"); tg.setBottomBarColor && tg.setBottomBarColor("#060709"); } catch (e) { }
     try { tg.disableVerticalSwipes && tg.disableVerticalSwipes(); } catch (e) { }
     try { tg.BackButton.onClick(back); } catch (e) { }
   }
@@ -194,7 +194,7 @@
     const net = netNow();
     return h("div", { class: "top" },
       withBack && stack.length ? h("button", { class: "back", onclick: back }, icon("back"), "НАЗАД")
-        : h("div", { class: "brand" }, h("div", { class: "logo" }, svg(I.eye, 'style="width:18px;height:18px;color:#ffc65c"')),
+        : h("div", { class: "brand" }, h("div", { class: "logo" }, svg(I.eye, 'style="width:18px;height:18px;color:#e8edf3"')),
           h("div", null, h("b", null, "OMNIFIND"), h("small", null, "НАВИГАЦИЯ · ГАРАНТ", clockEl()))),
       net ? h("div", { class: "pill" }, h("i", { class: "dot" }), netText(h("span"), "СЕТЬ · {n}")) : h("div", { class: "pill" }, h("i", { class: "dot amber" }), "OF·NAV·07"));
   }
@@ -208,7 +208,7 @@
   // пустые экраны: петля маяка из Blender — та же, что в загрузке «сигнал» в чате
   function beaconLoop() {
     return h("video", { class: "beacon", autoplay: true, muted: true, loop: true, playsinline: true,
-      poster: "beacon.jpg?v=14", src: "beacon.mp4?v=14", "aria-hidden": "true" });
+      poster: "beacon.jpg?v=15", src: "beacon.mp4?v=15", "aria-hidden": "true" });
   }
   function stageOf(status) {
     const s = String(status || "").toLowerCase();
@@ -285,20 +285,20 @@
   // ---------- данные пользователя ----------
   const U = (DATA && DATA.u) || {
     nm: [tgUser().first_name, tgUser().last_name].filter(Boolean).join(" ") || "Участник", p: "", s: "Участник",
-    t: "beacon", r: 0, d: 0, rt: null, since: new Date().toLocaleDateString("ru-RU"), ok: 0, reg: 0, adm: 0,
+    t: "graphite", r: 0, d: 0, rt: null, since: new Date().toLocaleDateString("ru-RU"), ok: 0, reg: 0, adm: 0,
     th: Object.entries(META.themes).filter(([, t]) => !t.unlock).map(([k]) => k),
   };
 
   // ---------- виды ----------
   const VIEWS = {};
-  const reg = { step: 0, accept: !!U.ok, theme: U.t || "beacon" };
+  const reg = { step: 0, accept: !!U.ok, theme: U.t || "graphite" };
 
   VIEWS.register = () => {
     if (U.ok && U.reg && reg.step === 0) return VIEWS.login();          // уже зарегистрирован — просто войти
     const v = h("div");
     v.append(top(false));
     if (reg.step === 0) {
-      const video = h("video", { autoplay: true, muted: true, loop: true, playsinline: true, poster: "intro.jpg?v=14", src: "intro.mp4?v=14" });
+      const video = h("video", { autoplay: true, muted: true, loop: true, playsinline: true, poster: "intro.jpg?v=15", src: "intro.mp4?v=15" });
       video.muted = true;
       v.append(
         h("div", { class: "hero" }, video, h("div", { class: "shade" }),
@@ -360,7 +360,7 @@
       h("span", null, "КОНТАКТЫ СКРЫТЫ"), netNow() ? h("span", null, netText(h("span"), "СЕТЬ {n}")) : null, h("span", null, "ВЫ ВЫБИРАЕТЕ ЛУЧШЕЕ ПРЕДЛОЖЕНИЕ")].filter(Boolean);
     const track = h("div", { class: "track" }, tickItems, tickItems.map((x) => x.cloneNode(true)));
     const ico = (n) => h("div", { class: "ico" }, icon(n));
-    const tbg = (n) => h("i", { class: "tile-bg", style: `background-image:url(hero/${n}.jpg?v=14)` });
+    const tbg = (n) => h("i", { class: "tile-bg", style: `background-image:url(hero/${n}.jpg?v=15)` });
     const feed = OFLive.term((i) => {
       const n = netNow(), q = reqs[i % Math.max(1, reqs.length)], d = deals[i % Math.max(1, deals.length)];
       const lines = [n ? `сеть: ${fmtNet(n)} узлов на связи` : "сеть OMNIFIND: связь установлена", "гарант: активен · деньги под защитой",
@@ -383,7 +383,7 @@
         h("button", { class: "tile", onclick: () => go("profile") }, tbg("profile"), ico("palette"), h("b", null, "Профиль"), h("span", null, "карта, стиль, коллекция")),
         h("button", { class: "tile", onclick: () => go("help") }, tbg("help"), ico("help"), h("b", null, "Помощь"), h("span", null, "как всё устроено · поддержка")),
         h("button", { class: "tile", onclick: () => go("rules") }, tbg("rules"), ico("shield"), h("b", null, "Правила"), h("span", null, "гарант, приватность, споры")),
-        U.adm ? h("button", { class: "tile wide", onclick: () => go("network") }, h("div", { class: "ava", style: "width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:rgba(61,220,151,.12);color:var(--green)" }, icon("net")),
+        U.adm ? h("button", { class: "tile wide", onclick: () => go("network") }, h("div", { class: "ava", style: "width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:rgba(255,255,255,.06);color:var(--ink)" }, icon("net")),
           h("div", { style: "flex:1" }, h("b", null, "Сеть исполнителей"), DATA && (DATA.nb || DATA.net) ? netText(h("span"), `${fmtNet(DATA.nb || DATA.net)} реально · клиенты видят {n}`) : h("span", null, "скрыта от клиентов")), icon("arrow")) : null));
     if (deals.length) v.append(h("div", { class: "section" }, h("div", { class: "section-head" }, h("span", { class: "mono" }, "АКТИВНЫЕ СДЕЛКИ"), h("span", { class: "mono amber" }, deals.length)), dealList(deals.slice(0, 3))));
     if (reqs.length) v.append(h("div", { class: "section" }, h("div", { class: "section-head" }, h("span", { class: "mono" }, "ЗАЯВКИ В ЭФИРЕ"), h("span", { class: "mono amber" }, reqs.length)), reqList(reqs.slice(0, 3))));
@@ -404,7 +404,7 @@
     if (!reqs.length) return h("div", { class: "empty" }, beaconLoop(), h("div", null, "Заявок пока нет. Нажмите «Найти» — сигнал уйдёт в сеть."));
     return h("div", { class: "list" }, reqs.map(([code, status, offers, budget, cat, desc, id]) =>
       h(id ? "button" : "div", { class: "row", onclick: id ? () => send({ a: "page", to: "req", id }, ["ЗАЯВКА", code, offers ? `${offers} ПРЕДЛОЖ.` : "В ЭФИРЕ", "ОТКРЫВАЮ"], [null, "ink", "cyan", "green"]) : null },
-        h("div", { class: "ava", style: "background:rgba(255,198,92,.1);color:var(--amber)" }, icon("beam")),
+        h("div", { class: "ava", style: "background:rgba(232,237,243,0.06);color:var(--amber)" }, icon("beam")),
         h("div", { class: "body" },
           h("div", { class: "title" }, h("span", null, desc || cat || code), h("span", { class: "chip " + (offers ? "green" : "cyan") }, offers ? `${offers} предл.` : clean(status))),
           h("div", { class: "sub" }, offers ? "" : h("span", { class: "live-dot" }), `${code} · до ${money(budget)}${cat ? " · " + clean(cat) : ""}`)))));
@@ -421,7 +421,7 @@
   const hhmm = (ts) => ts ? new Date(ts * 1000).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" }) : "—";
   function foot() {
     const old = Math.min(...[STALE.q, STALE.dl].filter(Boolean));
-    return h("div", { class: "foot mono dim" }, `ДАННЫЕ НА ${hhmm(DATA && DATA.ts)}${isFinite(old) ? " · СПИСКИ НА " + hhmm(old) : ""} · OMNIFIND v6`);
+    return h("div", { class: "foot mono dim" }, `ДАННЫЕ НА ${hhmm(DATA && DATA.ts)}${isFinite(old) ? " · СПИСКИ НА " + hhmm(old) : ""} · OMNIFIND v7`);
   }
 
   VIEWS.deals = () => h("div", null, top(true),
@@ -437,8 +437,9 @@
 
   VIEWS.request = () => {
     const f = { desc: "", cat: "any", urg: "week", budget: "", dlv: "" };
-    const cats = (DATA && DATA.cat) || [["any", "✦ Не важно — всем"]];
-    const urgs = (DATA && DATA.urg) || [["now", "⚡ Срочно"], ["week", "🗓 За неделю"], ["calm", "🕰 Не горит"]];
+    // строгий стиль: подписи без эмодзи (в боте они остаются на кнопках)
+    const cats = ((DATA && DATA.cat) || [["any", "Не важно — всем"]]).map(([k, t]) => [k, clean(t)]);
+    const urgs = ((DATA && DATA.urg) || [["now", "Срочно"], ["week", "За неделю"], ["calm", "Не горит"]]).map(([k, t]) => [k, clean(t)]);
     const bmin = (DATA && DATA.bmin) || 100, bmax = (DATA && DATA.bmax) || 10000000;
     const desc = h("textarea", { class: "textarea", maxlength: 1500, placeholder: "Что нужно найти? Модель, размер, цвет, город, сроки — чем подробнее, тем точнее предложения." });
     const ringFg = document.createElementNS("http://www.w3.org/2000/svg", "circle");
@@ -576,7 +577,7 @@
       h("div", { class: "section" }, h("div", { class: "list" },
         h("button", { class: "row", onclick: () => send({ a: "page", to: "profile" }) }, h("div", { class: "ava", style: "background:var(--panel2)" }, icon("user")), h("div", { class: "body" }, h("div", { class: "title" }, "Профиль в боте"), h("div", { class: "sub" }, "анимация карты, фон чата, кабинет исполнителя"))),
         h("button", { class: "row", onclick: () => send({ a: "page", to: "support" }) }, h("div", { class: "ava", style: "background:var(--panel2)" }, icon("help")), h("div", { class: "body" }, h("div", { class: "title" }, "Поддержка"), h("div", { class: "sub" }, "вопрос администратору OMNIFIND"))),
-        h("button", { class: "row danger", onclick: logout }, h("div", { class: "ava", style: "background:rgba(255,92,122,.1);color:var(--red)" }, icon("back")), h("div", { class: "body" }, h("div", { class: "title" }, "Выйти из OMNIFIND"), h("div", { class: "sub" }, "до следующего входа останутся только «Войти», «Регистрация» и «Правила»"))))),
+        h("button", { class: "row danger", onclick: logout }, h("div", { class: "ava", style: "background:rgba(229,72,77,.1);color:var(--red)" }, icon("back")), h("div", { class: "body" }, h("div", { class: "title" }, "Выйти из OMNIFIND"), h("div", { class: "sub" }, "до следующего входа останутся только «Войти», «Регистрация» и «Правила»"))))),
       foot());
   };
 
@@ -598,7 +599,7 @@
           h("button", { class: "btn ghost", onclick: () => go("rules") }, "Правила")));
       return v;
     }
-    const video = h("video", { class: "login-bg", autoplay: true, muted: true, loop: true, playsinline: true, poster: "intro.jpg?v=14", src: "intro.mp4?v=14" });
+    const video = h("video", { class: "login-bg", autoplay: true, muted: true, loop: true, playsinline: true, poster: "intro.jpg?v=15", src: "intro.mp4?v=15" });
     video.muted = true;
     const eyeCanvas = h("canvas", { class: "eye", style: "width:min(64vw,260px)" });
     const C = 2 * Math.PI * 46;
@@ -726,7 +727,7 @@
     const v = h("div");
     const crypto = p.g === "crypto";
     v.append(h("div", { class: "top" },
-      h("div", { class: "brand" }, h("div", { class: "logo" }, svg(I.shield, 'style="width:18px;height:18px;color:#5ce1ff"')), h("div", null, h("b", null, "ОПЛАТА"), h("small", null, "ГАРАНТ OMNIFIND"))),
+      h("div", { class: "brand" }, h("div", { class: "logo" }, svg(I.shield, 'style="width:18px;height:18px;color:#a0b6ce"')), h("div", null, h("b", null, "ОПЛАТА"), h("small", null, "ГАРАНТ OMNIFIND"))),
       h("div", { class: "pill" }, h("i", { class: "dot" }), p.c || "—")));
     const amountEl = h("div", { class: "amount" }, "0 ", h("small", null, "₽"));
     v.append(h("div", { class: "mono" }, `${p.mt || ""}${p.dc ? " · СДЕЛКА " + p.dc : ""}`), h("div", { class: "spacer" }), amountEl);
@@ -742,7 +743,7 @@
       drawQR(c, p.qr);
     } else if (p.m === "card") {
       v.append(h("div", { class: "panel hud green", style: "margin-top:18px;text-align:center;padding:26px 16px" },
-        svg('<rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 9.5h19M6 15h4"/>', 'style="width:54px;height:54px;color:#3ddc97"'),
+        svg('<rect x="2.5" y="5" width="19" height="14" rx="2.5"/><path d="M2.5 9.5h19M6 15h4"/>', 'style="width:54px;height:54px;color:#4cc38a"'),
         h("h3", { style: "margin-top:10px" }, "Защищённая форма банка"),
         h("div", { class: "muted", style: "font-size:13px;margin-top:4px" }, "Данные карты вводятся только на стороне банка — OMNIFIND их не видит.")));
     }

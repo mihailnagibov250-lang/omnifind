@@ -47,7 +47,7 @@
       canvas.width = W * dpr; canvas.height = H * dpr; canvas.style.width = W + "px"; canvas.style.height = H + "px";
       const n = Math.round(W * H / 2600);
       stars = Array.from({ length: n }, () => ({ x: Math.random() * W, y: Math.random() * H, z: Math.random() ** 2.2,
-        tw: Math.random() * 6.28, hue: Math.random() < 0.12 ? 38 : Math.random() < 0.2 ? 195 : 220 }));
+        tw: Math.random() * 6.28 }));
     };
     resize(); addEventListener("resize", resize);
     addEventListener("pointermove", (e) => { tx = (e.clientX / W - 0.5) * 2; ty = (e.clientY / H - 0.5) * 2; }, { passive: true });
@@ -69,16 +69,16 @@
         let y = (s.y - py * 10 * depth - sy * 0.05 * depth) % H; if (y < 0) y += H;
         const a = (0.25 + 0.75 * s.z) * (0.65 + 0.35 * Math.sin(now * 0.0016 + s.tw));
         const r = 0.35 + s.z * 1.25;
-        ctx.fillStyle = `hsla(${s.hue},90%,${s.hue === 220 ? 92 : 75}%,${a})`;
+        ctx.fillStyle = `rgba(236,240,246,${a})`;                     // строгий стиль: только белые звёзды
         ctx.fillRect(x, y, r, r);
-        if (s.z > 0.82) { ctx.fillStyle = `hsla(${s.hue},90%,80%,${a * 0.18})`; ctx.fillRect(x - r * 1.5, y + r / 2 - 0.3, r * 4, 0.6); }
+        if (s.z > 0.82) { ctx.fillStyle = `rgba(236,240,246,${a * 0.16})`; ctx.fillRect(x - r * 1.5, y + r / 2 - 0.3, r * 4, 0.6); }
       }
       if (!reduce && Math.random() < 0.004 && meteors.length < 2) meteors.push({ x: Math.random() * W, y: Math.random() * H * 0.4, l: 0, v: 7 + Math.random() * 6 });
       meteors = meteors.filter((m) => {
         m.l += 1; const len = 80, k = m.l / 40;
         const x = m.x - m.l * m.v * 0.8, y = m.y + m.l * m.v * 0.35;
         const g = ctx.createLinearGradient(x, y, x + len, y - len * 0.44);
-        g.addColorStop(0, `rgba(255,236,200,${0.9 * (1 - k)})`); g.addColorStop(1, "rgba(255,236,200,0)");
+        g.addColorStop(0, `rgba(232,237,243,${0.9 * (1 - k)})`); g.addColorStop(1, "rgba(232,237,243,0)");
         ctx.strokeStyle = g; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + len, y - len * 0.44); ctx.stroke();
         return k < 1;
       });
@@ -93,7 +93,7 @@
   let sprite = null;
   function loadSprite(base) {
     if (sprite) return sprite;
-    sprite = new Promise((ok, fail) => { const im = new Image(); im.onload = () => ok(im); im.onerror = fail; im.src = base + "clock.png?v=14"; });
+    sprite = new Promise((ok, fail) => { const im = new Image(); im.onload = () => ok(im); im.onerror = fail; im.src = base + "clock.png?v=15"; });
     return sprite;
   }
   // подпись точками: каждая буква Unbounded в своей ячейке 5×8 (широкие 7×8) + зазор — как в боте (glyphs.caption_image)
@@ -214,11 +214,11 @@
   // ---------- шапка раздела: рендер Blender (петля или кадр) + HUD ----------
   function hero(name, opts = {}) {
     const wrap = document.createElement("div"); wrap.className = "hero-live" + (opts.tall ? " tall" : "");
-    const poster = `hero/${name}.jpg?v=14`;
+    const poster = `hero/${name}.jpg?v=15`;
     let media;
     if (opts.video) {
       media = document.createElement("video");
-      Object.assign(media, { autoplay: true, muted: true, loop: true, playsInline: true, poster, src: `hero/${name}.mp4?v=14` });
+      Object.assign(media, { autoplay: true, muted: true, loop: true, playsInline: true, poster, src: `hero/${name}.mp4?v=15` });
       media.setAttribute("playsinline", ""); media.setAttribute("muted", "");
       media.addEventListener("error", () => { const im = new Image(); im.src = poster; im.className = "kb"; media.replaceWith(im); });
     } else { media = new Image(); media.src = poster; media.className = "kb"; media.alt = ""; }
@@ -242,5 +242,21 @@
     return wrap;
   }
 
-  window.OFLive = { decode, Space, GlyphClock, term, hero, reduce };
+  // ---------- автозапуск роликов: WebView Telegram ставит видео на паузу (сворачивание, энергосбережение) ----------
+  let kickQueued = false;
+  function kick() {
+    kickQueued = false;
+    document.querySelectorAll("video").forEach((v) => {
+      v.muted = true; v.defaultMuted = true; v.playsInline = true;
+      if (v.paused && !v.dataset.failed) { const p = v.play(); if (p && p.catch) p.catch(() => { }); }
+    });
+  }
+  const queueKick = () => { if (!kickQueued) { kickQueued = true; requestAnimationFrame(kick); } };
+  new MutationObserver((list) => { if (list.some((m) => [...m.addedNodes].some((n) => n.nodeType === 1 && (n.tagName === "VIDEO" || n.querySelector?.("video"))))) queueKick(); })
+    .observe(document.documentElement, { childList: true, subtree: true });
+  ["pointerdown", "touchstart", "focus", "pageshow"].forEach((ev) => addEventListener(ev, queueKick, { passive: true }));
+  document.addEventListener("visibilitychange", () => { if (!document.hidden) queueKick(); });
+  try { const tg = window.Telegram && Telegram.WebApp; if (tg && tg.onEvent) tg.onEvent("activated", queueKick); } catch (e) { }
+
+  window.OFLive = { decode, Space, GlyphClock, term, hero, reduce, kick };
 })();

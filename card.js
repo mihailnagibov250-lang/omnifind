@@ -56,8 +56,8 @@
 
   async function drawCard(canvas, u, opts = {}) {
     const meta = M(); const L = meta.layout;
-    const theme = meta.themes[opts.theme || u.t] || meta.themes.beacon;
-    const code = opts.theme || u.t || "beacon";
+    const theme = meta.themes[opts.theme || u.t] || meta.themes.graphite;
+    const code = opts.theme || u.t || "graphite";
     canvas.width = L.w; canvas.height = L.h;
     const ctx = canvas.getContext("2d");
     await fontsReady();
@@ -139,8 +139,8 @@
   }
   async function drawBack(canvas, u, opts = {}) {
     const meta = M(); const L = meta.layout;
-    const code = opts.theme || u.t || "beacon";
-    const theme = meta.themes[code] || meta.themes.beacon;
+    const code = opts.theme || u.t || "graphite";
+    const theme = meta.themes[code] || meta.themes.graphite;
     canvas.width = L.w; canvas.height = L.h;
     const ctx = canvas.getContext("2d");
     await fontsReady();

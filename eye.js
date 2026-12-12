@@ -5,7 +5,7 @@
   const CHARS = " .`'-:;,_~=+^!*/\\|()[]{}<>?ilrtcvxzjfJLYTI1sunoeaykhwgqpdbm7Z23456890%&$#@ГЛПИКЖШЩМФДБЮЯЭЁОРСЕНWMQB";
   const BINS = 18;
   const LEVELS = [0.13, 0.66];
-  const STOPS = [[0, [22, 36, 64]], [0.25, [44, 96, 150]], [0.5, [80, 190, 240]], [0.7, [160, 232, 255]], [0.86, [240, 243, 252]], [1, [255, 232, 196]]];
+  const STOPS = [[0, [16, 18, 22]], [0.25, [48, 54, 64]], [0.5, [104, 116, 132]], [0.7, [172, 184, 198]], [0.86, [232, 236, 242]], [1, [255, 255, 255]]];   // строгий стиль: холодная сталь
 
   function lerp(a, b, t) { return a + (b - a) * t; }
   function color(v) {
@@ -16,7 +16,7 @@
         return `rgb(${lerp(c0[0], c1[0], t) | 0},${lerp(c0[1], c1[1], t) | 0},${lerp(c0[2], c1[2], t) | 0})`;
       }
     }
-    return "rgb(255,236,206)";
+    return "rgb(255,255,255)";
   }
 
   class AsciiEye {
@@ -25,7 +25,7 @@
       this.ctx = canvas.getContext("2d");
       this.base = opts.base || "assets/";
       this.hud = opts.hud !== false;
-      this.accent = opts.accent || "#ffc65c";
+      this.accent = opts.accent || "#eef1f5";
       this.running = false;
       this.target = { x: 0, y: 0 }; this.gaze = { x: 0, y: 0 };
       this.lastMove = 0; this.blinkSeq = null; this.nextBlink = performance.now() + 2200;
@@ -171,7 +171,7 @@
       const p = this.meta.pupil[f] || [0.5, 0.6];
       const x = p[0] * W, y = p[1] * H, r = W * 0.09;
       ctx.save();
-      ctx.strokeStyle = this.locked ? "#3ddc97" : this.accent; ctx.lineWidth = Math.max(1, W / 260); ctx.globalAlpha = 0.9;
+      ctx.strokeStyle = this.locked ? "#4cc38a" : this.accent; ctx.lineWidth = Math.max(1, W / 260); ctx.globalAlpha = 0.9;
       const s = r * 0.55;
       for (const [dx, dy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
         ctx.beginPath(); ctx.moveTo(x + dx * r, y + dy * (r - s)); ctx.lineTo(x + dx * r, y + dy * r); ctx.lineTo(x + dx * (r - s), y + dy * r); ctx.stroke();
@@ -181,9 +181,9 @@
       const sy = ((now / 2600) % 1) * H;
       ctx.globalCompositeOperation = "source-atop";   // луч подсвечивает только символы, не фон
       const g = ctx.createLinearGradient(0, sy - H * 0.05, 0, sy);
-      g.addColorStop(0, "rgba(92,225,255,0)"); g.addColorStop(1, "rgba(150,240,255,.55)");
+      g.addColorStop(0, "rgba(255,255,255,0)"); g.addColorStop(1, "rgba(255,255,255,.45)");
       ctx.globalAlpha = 1; ctx.fillStyle = g; ctx.fillRect(0, sy - H * 0.05, W, H * 0.05);
-      ctx.fillStyle = "rgba(220,250,255,.9)"; ctx.fillRect(0, sy, W, Math.max(1, H / 300));
+      ctx.fillStyle = "rgba(255,255,255,.85)"; ctx.fillRect(0, sy, W, Math.max(1, H / 300));
       ctx.restore();
     }
 
