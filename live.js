@@ -15,6 +15,10 @@
     if (!nodes.length) return Promise.resolve();
     const orig = nodes.map((n) => n.nodeValue);
     const total = orig.reduce((s, t) => s + t.length, 0);
+    // пока идёт расшифровка, высота блока закреплена: случайные широкие знаки не переносят строку и не двигают раздел
+    const lock = el.offsetHeight, prevH = el.style.height;
+    if (lock) el.style.height = lock + "px";
+    const unlock = () => { el.style.height = prevH; };
     const dur = opts.duration || Math.min(900, 260 + total * 14);
     const delay = opts.delay || 0;
     // у каждого знака свой момент «встать на место» — слева направо с разбросом
@@ -32,7 +36,7 @@
           }
           n.nodeValue = out;
         });
-        if (p < 1) requestAnimationFrame(frame); else { nodes.forEach((n, i) => { n.nodeValue = orig[i]; }); done(); }
+        if (p < 1) requestAnimationFrame(frame); else { nodes.forEach((n, i) => { n.nodeValue = orig[i]; }); unlock(); done(); }
       };
       requestAnimationFrame(frame);
     });
@@ -191,6 +195,32 @@
     stop() { clearInterval(this.timer); this.timer = null; }
   }
 
+  // ---------- часы поиска в приложении: петля рендера Blender (строгий хронометр) + тонкое кольцо прогресса ----------
+  // В чате бота часы — из знаков Брайля (по-другому Telegram не умеет); здесь — настоящий рендер, без точек.
+  // Если телефон в энергосбережении не запускает видео, kick() подменяет его анимированной WebP (data-alt).
+  class RenderClock {
+    constructor(el, opts = {}) { this.el = el; this.caption = (opts.caption || "").toUpperCase().slice(0, 12); this._p = 0; this.fill = null; }
+    async load() {
+      const NS = "http://www.w3.org/2000/svg", V = "?v=17";
+      const stage = document.createElement("div"); stage.className = "rc-stage";
+      const v = document.createElement("video"); v.className = "rc-video";
+      Object.assign(v, { muted: true, loop: true, autoplay: true, playsInline: true, poster: "assets/clock.jpg" + V, src: "assets/clock.mp4" + V });
+      v.setAttribute("playsinline", ""); v.setAttribute("muted", ""); v.dataset.alt = "assets/clock.webp" + V;
+      const svg = document.createElementNS(NS, "svg"); svg.setAttribute("viewBox", "0 0 100 100"); svg.setAttribute("class", "rc-ring");
+      const circ = (cls) => { const c = document.createElementNS(NS, "circle"); [["cx", 50], ["cy", 50], ["r", 48], ["pathLength", 100], ["class", cls]].forEach(([k, x]) => c.setAttribute(k, x)); return c; };
+      this.fill = circ("fill"); svg.append(circ("track"), this.fill);
+      stage.append(v, svg);                     // ролик — в чёрном круге, кольцо прогресса — его ободок
+      if (this.caption) this.el.append(Object.assign(document.createElement("div"), { className: "rc-cap", textContent: this.caption }));
+      this.el.append(stage);
+      this.progress = this._p;
+      return this;
+    }
+    get progress() { return this._p; }
+    set progress(k) { this._p = Math.max(0, Math.min(1, k)); if (this.fill) this.fill.style.strokeDashoffset = String(100 - this._p * 100); }
+    start() { kick(); return this; }
+    stop() { const v = this.el.querySelector("video"); if (v) v.pause(); }
+  }
+
   // ---------- терминальная лента: строки печатаются и «расшифровываются» ----------
   function term(lines, opts = {}) {
     const box = document.createElement("div"); box.className = "term";
@@ -280,5 +310,5 @@
   document.addEventListener("visibilitychange", () => { if (!document.hidden) queueKick(); });
   try { const tg = window.Telegram && Telegram.WebApp; if (tg && tg.onEvent) tg.onEvent("activated", queueKick); } catch (e) { }
 
-  window.OFLive = { decode, Space, GlyphClock, term, hero, reduce, kick };
+  window.OFLive = { decode, Space, GlyphClock, RenderClock, term, hero, reduce, kick };
 })();

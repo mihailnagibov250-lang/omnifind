@@ -161,7 +161,7 @@
     window.scrollTo(0, 0);
     if (window.OFFX) OFFX.reveal(view);
     if (window.OFLive && !OFLive.reduce) {
-      view.classList.add("glitch"); setTimeout(() => view.classList.remove("glitch"), 360);
+      // заголовки «расшифровываются»; анимация раздела одна и ровная (без «сбоя» — он перезапускал её и давал рывок)
       view.querySelectorAll("h1, .kicker").forEach((el, i) => OFLive.decode(el, { delay: 60 + i * 90 }));
     }
     dock(name);
@@ -195,14 +195,8 @@
     return h("div", { class: "top" },
       withBack && stack.length ? h("button", { class: "back", onclick: back }, icon("back"), "НАЗАД")
         : h("div", { class: "brand" }, h("div", { class: "logo" }, svg(I.eye, 'style="width:18px;height:18px;color:#e8edf3"')),
-          h("div", null, h("b", null, "OMNIFIND"), h("small", null, "НАВИГАЦИЯ · ГАРАНТ", clockEl()))),
+          h("div", null, h("b", null, "OMNIFIND"), h("small", null, "НАВИГАЦИЯ · ГАРАНТ"))),
       net ? h("div", { class: "pill" }, h("i", { class: "dot" }), netText(h("span"), "СЕТЬ · {n}")) : h("div", { class: "pill" }, h("i", { class: "dot amber" }), "OF·NAV·07"));
-  }
-  function clockEl() {
-    const el = h("span", { class: "clock" });
-    const upd = () => { el.textContent = new Date().toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" }); };
-    upd(); const t = setInterval(() => { if (!el.isConnected) clearInterval(t); else upd(); }, 15000);
-    return el;
   }
   function cardBlock(u, opts = {}) { return OFCard.block(u, { photo: tgUser().photo_url, ...opts }); }
   // пустые экраны: петля маяка из Blender — та же, что в загрузке «сигнал» в чате
@@ -228,17 +222,16 @@
 
   async function ticket(lines, tones = [], opts = {}) {
     const sheet = document.getElementById("sheet"); sheet.hidden = false; sheet.innerHTML = "";
-    // те же часы из точек, что рисует бот в чате, пока ищет: кадры Blender → знаки Брайля
-    const glyph = h("pre", { class: "glyph", "aria-hidden": "true" });
+    // часы поиска: в чате бота они из точек Брайля, здесь — рендер Blender (live.js RenderClock)
+    const glyph = h("div", { class: "rclock", "aria-hidden": "true" });
     const fill = h("i"), pct = h("b", null, "0%");
     const board = h("div");
     const box = h("div", { class: "ticket panel hud" },
-      h("div", { class: "boot-top" }, h("span", null, "OMNIFIND // ТИКЕТ"), h("span", null, new Date().toLocaleTimeString("ru-RU"))),
+      h("div", { class: "boot-top" }, h("span", null, "OMNIFIND // ТИКЕТ"), h("span", null, "КАНАЛ ЗАЩИЩЁН")),
       glyph, h("div", { class: "gbar" }, h("div", { class: "rail" }, fill), pct), board, h("div", { class: "mono" }, "ПЕРЕДАЧА ЧЕРЕЗ TELEGRAM · ЗАЩИЩЕНО"));
     sheet.append(box);
     let clock = null;
-    try { await document.fonts.load("800 40px Unbounded"); } catch (e) { }
-    try { clock = await new OFLive.GlyphClock(glyph, { cols: 22, caption: opts.caption || "СИГНАЛ" }).load(); clock.start(90); } catch (e) { glyph.remove(); }
+    try { clock = await new OFLive.RenderClock(glyph, { caption: opts.caption || "СИГНАЛ" }).load(); clock.start(); } catch (e) { glyph.remove(); }
     const fb = new FlapBoard(board, [], { lines: lines.length, width: 18, size: "mid" });
     for (let i = 0; i < lines.length; i++) {
       const k = (i + 1) / lines.length;
@@ -253,9 +246,6 @@
   // ---------- загрузка ----------
   async function boot() {
     const bootEl = document.getElementById("boot");
-    const clock = document.getElementById("boot-clock");
-    const tick = setInterval(() => { clock.textContent = new Date().toLocaleTimeString("ru-RU"); }, 500);
-    clock.textContent = new Date().toLocaleTimeString("ru-RU");
     const short = VIEW === "pay";
     const board = new FlapBoard(document.getElementById("boot-board"), [], { lines: 2, width: 16, size: "mid" });
     let eye = null;
@@ -278,7 +268,6 @@
     }
     await sleep(short ? 150 : 380);
     bootEl.classList.add("gone");
-    clearInterval(tick);
     setTimeout(() => { if (eye) eye.stop(); board.stop(); }, 600);
   }
 
@@ -356,7 +345,7 @@
     const hr = new Date().getHours();
     const greet = hr < 5 ? "Доброй ночи" : hr < 12 ? "Доброе утро" : hr < 18 ? "Добрый день" : hr < 23 ? "Добрый вечер" : "Доброй ночи";
     const card = cardBlock(U);
-    const tickItems = [h("span", null, h("i", null, "●"), " ГАРАНТ АКТИВЕН"), h("span", null, "ОПЛАТА ", h("b", null, "₽ · USDT · TON · BTC")),
+    const tickItems = [h("span", null, h("i", null, "●"), " ГАРАНТ АКТИВЕН"), h("span", null, "ОПЛАТА ", h("b", null, "USDT · BTC · ETH · TON · LTC · SOL")),
       h("span", null, "КОНТАКТЫ СКРЫТЫ"), netNow() ? h("span", null, netText(h("span"), "СЕТЬ {n}")) : null, h("span", null, "ВЫ ВЫБИРАЕТЕ ЛУЧШЕЕ ПРЕДЛОЖЕНИЕ")].filter(Boolean);
     const track = h("div", { class: "track" }, tickItems, tickItems.map((x) => x.cloneNode(true)));
     const ico = (n) => h("div", { class: "ico" }, icon(n));
@@ -366,7 +355,7 @@
       const lines = [n ? `сеть: ${fmtNet(n)} узлов на связи` : "сеть OMNIFIND: связь установлена", "гарант: активен · деньги под защитой",
         q ? `сигнал ${q[0]}: ${q[2] ? q[2] + " предл." : "в эфире"}` : "сигналов в эфире: 0 · нажмите «Найти»",
         d ? `сделка ${d[1]}: ${clean(d[2]).toLowerCase()}` : "канал сделок: тишина", "контакты: скрыты · шифрование: вкл",
-        `время на маяке: ${new Date().toLocaleTimeString("ru-RU")}`];
+        "оплата: USDT · BTC · ETH · TON · LTC · SOL"];
       return lines[i % lines.length];
     }, { max: 3, every: 2600 });
     v.append(top(false), OFLive.hero("home", { video: true, code: "OF·NAV·07", tag: "МАЯК · 360°" }), feed,
@@ -415,7 +404,7 @@
       h("div", { class: "panel hud" }, h("div", { class: "timeline" },
         s("1", "Заявка", "Описание и бюджет — сигнал уходит в сеть исполнителей.", true),
         s("2", "Чат сделки", "Переписка через OMNIFIND, контакты скрыты. Исполнитель выставляет счёт.", true),
-        s("3", "Оплата в гарант", "Карта, СБП или крипта. Деньги замораживаются.", true),
+        s("3", "Оплата в гарант", "Криптой: USDT, BTC, ETH, TON, LTC, SOL. Деньги замораживаются.", true),
         s("4", "Получение", "Подтверждаете — исполнитель получает выплату.", false))));
   }
   const hhmm = (ts) => ts ? new Date(ts * 1000).toLocaleTimeString("ru-RU", { hour: "2-digit", minute: "2-digit" }) : "—";
@@ -676,7 +665,7 @@
       ["Сколько это стоит?", "Для покупателя комиссия 0 ₽. Вы платите ровно сумму счёта — она не может быть выше вашего бюджета."],
       ["Как защищены деньги?", "Оплата уходит в гарант OMNIFIND и ждёт, пока вы не подтвердите получение. Если что-то не так — спор в чате сделки, решает арбитр."],
       ["Кто видит мои данные?", "Исполнитель видит только имя. Фамилия, фото и @username скрыты, переписка идёт через OMNIFIND."],
-      ["Чем можно оплатить?", "Картой, по СБП или криптовалютой — прямо в чате сделки, через гарант."],
+      ["Чем можно оплатить?", "Криптовалютой: USDT (TRC-20, TON, BEP-20), BTC, ETH, TON, LTC, SOL — прямо в чате сделки, через гарант. Бот сам находит перевод в сети."],
       ["Когда придут предложения?", "Бот пришлёт каждое предложение сразу, как оно появится, — следить не нужно. Живая карточка заявки покажет, кто принял сигнал."],
       ["Исполнитель пропал — что делать?", `Деньги в гаранте. После отметки «выполнено» у вас ${rl.ar} ч на проверку; если что-то не так — откройте спор в чате сделки.`],
     ];
