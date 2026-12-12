@@ -219,6 +219,7 @@
     if (opts.video) {
       media = document.createElement("video");
       Object.assign(media, { autoplay: true, muted: true, loop: true, playsInline: true, poster, src: `hero/${name}.mp4?v=15` });
+      media.dataset.alt = `hero/${name}.webp?v=15`;
       media.setAttribute("playsinline", ""); media.setAttribute("muted", "");
       media.addEventListener("error", () => { const im = new Image(); im.src = poster; im.className = "kb"; media.replaceWith(im); });
     } else { media = new Image(); media.src = poster; media.className = "kb"; media.alt = ""; }
@@ -243,12 +244,33 @@
   }
 
   // ---------- автозапуск роликов: WebView Telegram ставит видео на паузу (сворачивание, энергосбережение) ----------
+  // Если телефон видео не запускает (iPhone/Telegram в энергосбережении), ролик подменяется анимированной
+  // картинкой WebP (data-alt): картинки играют всегда.
   let kickQueued = false;
+  function toAlt(v) {
+    const alt = v.dataset.alt;
+    if (!alt || v.dataset.swapped || !v.isConnected) return;
+    v.dataset.swapped = "1";
+    const im = new Image(); im.alt = ""; im.className = v.className; im.style.cssText = v.style.cssText;
+    im.setAttribute("aria-hidden", "true");
+    im.onload = () => { if (v.isConnected) v.replaceWith(im); };
+    im.src = alt;
+  }
+  function watch(v) {
+    if (v.dataset.watch) return;
+    v.dataset.watch = "1";
+    const check = () => setTimeout(() => { if (v.isConnected && (v.paused || v.currentTime === 0)) toAlt(v); }, 1400);
+    if (v.readyState >= 2) check(); else v.addEventListener("loadeddata", check, { once: true });
+  }
   function kick() {
     kickQueued = false;
     document.querySelectorAll("video").forEach((v) => {
       v.muted = true; v.defaultMuted = true; v.playsInline = true;
-      if (v.paused && !v.dataset.failed) { const p = v.play(); if (p && p.catch) p.catch(() => { }); }
+      watch(v);
+      if (v.paused && !v.dataset.swapped) {
+        const p = v.play();
+        if (p && p.catch) p.catch((e) => { if (e && e.name === "NotAllowedError") toAlt(v); });
+      }
     });
   }
   const queueKick = () => { if (!kickQueued) { kickQueued = true; requestAnimationFrame(kick); } };

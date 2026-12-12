@@ -625,3 +625,6 @@ pre.glyph { text-shadow: none; color: #f1f3f6; }
 .term-row b { color: var(--ink); } .term-row:last-child::after { color: var(--ink); }
 /* шапка с заголовком: координаты не спорят с заголовком */
 .hero-live:has(.hero-cap) .hud-bl { display: none; }
+/* запасная петля WebP вместо видео (энергосбережение): та же геометрия */
+.empty img.beacon { display: block; width: 100%; max-width: 360px; aspect-ratio: 16 / 9; margin: 2px auto 14px; object-fit: cover; border-radius: 12px; }
+.hero > img { width: 100%; height: 100%; object-fit: cover; display: block; }

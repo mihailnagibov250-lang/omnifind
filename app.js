@@ -208,7 +208,7 @@
   // пустые экраны: петля маяка из Blender — та же, что в загрузке «сигнал» в чате
   function beaconLoop() {
     return h("video", { class: "beacon", autoplay: true, muted: true, loop: true, playsinline: true,
-      poster: "beacon.jpg?v=15", src: "beacon.mp4?v=15", "aria-hidden": "true" });
+      poster: "beacon.jpg?v=15", src: "beacon.mp4?v=15", "data-alt": "beacon.webp?v=15", "aria-hidden": "true" });
   }
   function stageOf(status) {
     const s = String(status || "").toLowerCase();
@@ -298,7 +298,7 @@
     const v = h("div");
     v.append(top(false));
     if (reg.step === 0) {
-      const video = h("video", { autoplay: true, muted: true, loop: true, playsinline: true, poster: "intro.jpg?v=15", src: "intro.mp4?v=15" });
+      const video = h("video", { autoplay: true, muted: true, loop: true, playsinline: true, poster: "intro.jpg?v=15", src: "intro.mp4?v=15", "data-alt": "intro.webp?v=15" });
       video.muted = true;
       v.append(
         h("div", { class: "hero" }, video, h("div", { class: "shade" }),
@@ -599,7 +599,7 @@
           h("button", { class: "btn ghost", onclick: () => go("rules") }, "Правила")));
       return v;
     }
-    const video = h("video", { class: "login-bg", autoplay: true, muted: true, loop: true, playsinline: true, poster: "intro.jpg?v=15", src: "intro.mp4?v=15" });
+    const video = h("video", { class: "login-bg", autoplay: true, muted: true, loop: true, playsinline: true, poster: "intro.jpg?v=15", src: "intro.mp4?v=15", "data-alt": "intro.webp?v=15" });
     video.muted = true;
     const eyeCanvas = h("canvas", { class: "eye", style: "width:min(64vw,260px)" });
     const C = 2 * Math.PI * 46;
