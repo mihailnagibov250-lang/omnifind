@@ -1,6 +1,8 @@
 /* Табло с перекидными флажками (split-flap): каждая буква «пролистывает» алфавит до нужной. */
 (function () {
   "use strict";
+  const calm = matchMedia("(prefers-reduced-motion: reduce)").matches;
+  const FLIP = [{ transform: "rotateX(0)", opacity: 1 }, { transform: "rotateX(80deg)", opacity: 0.55 }, { transform: "rotateX(0)", opacity: 1 }];
   const ROLL = " АБВГДЕЖЗИКЛМНОПРСТУФХЦЧШЩЫЭЮЯABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789·-:/₽#";
 
   class Board {
@@ -31,10 +33,10 @@
       const jobs = cells.map((cell, k) => new Promise(done => {
         const want = target[k];
         cell.classList.remove("cyan", "green", "ink"); if (tone) cell.classList.add(tone);
-        if (cell.textContent === want) { cell.classList.toggle("blank", want === " "); return done(); }
+        if (calm || cell.textContent === want) { cell.textContent = want; cell.classList.toggle("blank", want === " "); return done(); }
         let steps = 3 + ((Math.random() * 9) | 0) + k % 4;
         const tick = () => {
-          cell.classList.remove("flip"); void cell.offsetWidth; cell.classList.add("flip");
+          if (cell.animate) cell.animate(FLIP, 90);              // без принудительной пересчётки вёрстки на каждой букве
           if (steps-- <= 0) { cell.textContent = want; cell.classList.toggle("blank", want === " "); return done(); }
           cell.textContent = ROLL[(Math.random() * ROLL.length) | 0]; cell.classList.remove("blank");
           this.timers.push(setTimeout(tick, 38 + Math.random() * 30));
