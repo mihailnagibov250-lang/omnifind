@@ -339,7 +339,8 @@
   const U = (DATA && DATA.u) || {
     nm: [tgUser().first_name, tgUser().last_name].filter(Boolean).join(" ") || "Участник", p: "", s: "Участник",
     t: "graphite", r: 0, d: 0, rt: null, since: new Date().toLocaleDateString("ru-RU"), ok: 0, reg: 0, adm: 0,
-    th: Object.entries(META.themes).filter(([, t]) => !t.unlock).map(([k]) => k),
+    th: Object.entries(META.themes).filter(([, t]) => t.tier === "free").map(([k]) => k),
+    lv: 1, pt: 0,
   };
 
   // ---------- виды ----------
@@ -351,7 +352,7 @@
     const v = h("div");
     v.append(top(false));
     if (reg.step === 0) {
-      const video = h("video", { autoplay: true, muted: true, loop: true, playsinline: true, poster: "intro.jpg?v=19", src: "intro.mp4?v=19", "data-alt": "intro.webp?v=19" });
+      const video = h("video", { autoplay: true, muted: true, loop: true, playsinline: true, poster: "intro.jpg?v=20", src: "intro.mp4?v=20", "data-alt": "intro.webp?v=20" });
       video.muted = true;
       v.append(
         h("div", { class: "hero" }, video, h("div", { class: "shade" }),
@@ -384,17 +385,17 @@
       const wrap = cb.el;
       const draw = () => { cb.front(); return cb.draw({ theme: reg.theme }); };
       const grid = h("div", { class: "themes" });
-      for (const [code, t] of Object.entries(META.themes)) {
-        const open = (U.th || []).includes(code);
-        const el = themeTile(code, t, code === reg.theme, open);
+      if ((META.themes[reg.theme] || {}).tier !== "free" && !(U.th || []).includes(reg.theme)) reg.theme = "graphite";
+      for (const [code, t] of themesOf("free")) {              // при регистрации — только бесплатные, остальные ждут в профиле
+        const el = themeTile(code, t, code === reg.theme, true);
         el.onclick = () => {
-          if (!open) { haptic("warning"); toast(`«${t.title}» · ${t.rarity} — откроется после ${t.unlock} ${plural(t.unlock, "сделки", "сделок", "сделок")}`, "err"); return; }
           reg.theme = code; grid.querySelectorAll(".theme").forEach(x => x.classList.remove("on")); el.classList.add("on"); draw(); haptic("select");
         };
         grid.append(el);
       }
       v.append(steps(2, 2), h("div", { class: "mono amber" }, "ШАГ 2 / 2 · ID-КАРТА"), h("div", { class: "spacer" }),
         h("h1", null, "Ваша ID-карта"), h("div", { class: "spacer" }), wrap, grid,
+        h("div", { class: "mono dim", style: "text-align:center;margin-top:12px" }, `ЕЩЁ ${Object.keys(META.themes).length - themesOf("free").length} КАРТ — В ПРОФИЛЕ`),
         h("div", { class: "actions" }, h("button", { class: "btn green", onclick: () => send({ a: "reg", theme: reg.theme, accept: 1 },
           ["ПРОВЕРКА ДОСТУПА", OFCard.displayName(U.nm).toUpperCase().slice(0, 18), "ВЫДАЧА ID", "ДОСТУП РАЗРЕШЁН"], [null, "ink", null, "green"]) }, "Получить ID", icon("arrow"))));
     }
@@ -431,7 +432,7 @@
     if (!mb || !mb.setText || !canSend()) return none;
     const click = () => onclick();
     try {
-      if (mb.setParams) mb.setParams({ text, color: "#eef1f5", text_color: "#0b0c0e", has_shine_effect: false }); else mb.setText(text);
+      if (mb.setParams) mb.setParams({ text, color: "#f2b454", text_color: "#0b0c0e", has_shine_effect: false }); else mb.setText(text);
       mb.onClick(click);
     } catch (e) { return none; }
     let shown = null;
@@ -510,7 +511,7 @@
     if (reqs.length) v.append(section("Заявки", reqs.length, () => go("requests"), h("div", { class: "list" }, reqs.slice(0, 3).map((r) => reqCard(r)))));
 
     const ico = (n) => h("div", { class: "ico" }, icon(n));
-    const tbg = (n) => h("i", { class: "tile-bg", style: `background-image:url(hero/${n}.jpg?v=19)` });
+    const tbg = (n) => h("i", { class: "tile-bg", style: `background-image:url(hero/${n}.jpg?v=20)` });
     const tile = (name, ic, title, sub, badge) => h("button", { class: "tile", onclick: () => go(name) }, tbg(name), ico(ic), h("b", null, title), h("span", null, sub), badge ? h("span", { class: "badge" }, badge) : null);
     v.append(h("div", { class: "section" }, h("div", { class: "section-head" }, h("span", { class: "mono" }, "ID-КАРТА"), h("span", { class: "mono dim" }, U.since ? "С " + U.since : "")), cardBlock(U).el,
       h("div", { class: "tiles" },
@@ -766,56 +767,85 @@
     return view;
   };
 
-  // плитка оформления: фон темы, название, знак редкости, замок с порогом
+  // ---------- коллекция карт: бесплатные, за уровень (растёт от сделок, отзывов и заявок), премиум за звёзды Telegram ----------
+  const TIERS = [["free", "Бесплатные"], ["level", "За уровень"], ["premium", "Премиум"]];
+  const themesOf = (tier) => Object.entries(META.themes).filter(([, t]) => t.tier === tier).sort((x, y) => x[1].level - y[1].level || x[1].stars - y[1].stars);
+  const hasCard = (code) => (U.th || []).includes(code);
+  const priceOf = (code) => { const own = (U.cp || {})[code]; return own == null ? META.themes[code].stars : own; };
+
+  // плитка: фон карты, название, знак редкости; закрытая — замок с уровнем, премиум — цена
   function themeTile(code, t, on, open) {
-    const done = Math.min(U.d || 0, t.unlock || 0);
-    return h("button", { class: "theme" + (on ? " on" : "") + (open ? "" : " locked"), "data-n": t.unlock || null, "data-r": t.unlock || 0,
-      "data-no-haptic": "1", style: `background-image:url(cards/${code}.jpg)` },
-      t.mark ? h("i", null, t.mark) : null, h("span", null, t.title),
-      !open && t.unlock ? h("div", { class: "prog" }, h("b", { style: `width:${(done / t.unlock) * 100}%` })) : null);
+    const lock = !open && t.tier === "level", sale = !open && t.tier === "premium";
+    return h("button", { class: "theme" + (on ? " on" : "") + (lock ? " locked" : ""), "data-n": lock ? t.level : null, "data-r": t.tier === "premium" ? "live" : t.level,
+      "data-no-haptic": "1", "aria-label": t.title + (lock ? `, откроется на ${t.level} уровне` : sale ? `, ${priceOf(code)} звёзд` : ""), style: `background-image:url(cards/${code}.jpg?v=20)` },
+      sale ? h("em", null, `${priceOf(code)} ★`) : t.mark ? h("i", null, t.mark) : null, h("span", null, t.title));
   }
 
   VIEWS.profile = () => {
-    let theme = U.t;
+    let theme = U.t, tab = (META.themes[U.t] || {}).tier || "free", pick = null;
+    const level = U.lv || 1, points = U.pt || 0;
     const grid = h("div", { class: "themes" });
     const cb = cardBlock(U, { theme });
     const note = h("div", { class: "peek-note" });
-    const apply = h("button", { class: "btn primary", disabled: true, onclick: () => send({ a: "theme", theme }, ["ОФОРМЛЕНИЕ", META.themes[theme].title, "ПРИМЕНЕНО"], [null, "ink", "green"]) }, "Применить оформление");
-    const all = Object.entries(META.themes), opened = all.filter(([c]) => (U.th || []).includes(c)).length;
-    // ближайший закрытый стиль, до которого ещё есть путь (данные о сделках могли обновиться раньше списка стилей)
-    const next = all.filter(([c, t]) => !(U.th || []).includes(c) && (t.unlock || 0) > (U.d || 0)).sort((x, y) => x[1].unlock - y[1].unlock)[0];
-    const left = next ? next[1].unlock - (U.d || 0) : 0;
-    for (const [code, t] of all) {
-      const open = (U.th || []).includes(code);
-      const el = themeTile(code, t, code === theme, open);
-      el.onclick = () => {
-        grid.querySelectorAll(".theme").forEach(x => x.classList.remove("on", "peek"));
-        cb.front(); cb.draw({ theme: code });
-        const r = cb.el.getBoundingClientRect();                      // карта ушла за экран — подкручиваем к ней
-        if (r.bottom < 60 || r.top > innerHeight - 80) cb.el.scrollIntoView({ behavior: "smooth", block: "center" });
-        if (!open) {                                   // примерка: карта показывает стиль, применить нельзя
-          el.classList.add("peek"); haptic("warning");
-          const rest = t.unlock - (U.d || 0);
-          note.textContent = `Примерка · ${t.mark ? t.mark + " " : ""}${t.rarity} «${t.title}» — откроется после ${t.unlock} ${plural(t.unlock, "сделки", "сделок", "сделок")} (осталось ${rest}).`;
-          note.classList.add("on"); apply.disabled = true; apply.textContent = "Стиль ещё закрыт"; return;
-        }
-        note.classList.remove("on"); apply.textContent = "Применить оформление";
-        theme = code; el.classList.add("on"); apply.disabled = theme === U.t; haptic("select");
-      };
-      grid.append(el);
-    }
+    const apply = h("button", { class: "btn primary", disabled: true, onclick: () => pick && pick() }, "Применить оформление");
+    const all = Object.entries(META.themes), opened = all.filter(([code]) => hasCard(code)).length;
+    const next = themesOf("level").filter(([code, t]) => !hasCard(code) && t.level > level).sort((x, y) => x[1].level - y[1].level)[0];
+    const button = (text, cls, fn) => { apply.className = "btn " + cls; apply.textContent = text; apply.disabled = !fn; pick = fn; };
+    const choose = (code, t, el) => {
+      grid.querySelectorAll(".theme").forEach(x => x.classList.remove("on", "peek"));
+      cb.front(); cb.draw({ theme: code });
+      const r = cb.el.getBoundingClientRect();                      // карта ушла за экран — подкручиваем к ней
+      if (r.bottom < 60 || r.top > innerHeight - 80) cb.el.scrollIntoView({ behavior: "smooth", block: "center" });
+      if (hasCard(code)) {
+        note.classList.remove("on"); theme = code; el.classList.add("on"); haptic("select");
+        button("Применить оформление", "primary", theme === U.t ? null
+          : () => send({ a: "theme", theme }, ["ОФОРМЛЕНИЕ", t.title, "ПРИМЕНЕНО"], [null, "ink", "green"]));
+        return;
+      }
+      el.classList.add("peek"); note.classList.add("on");              // примерка: карта показывает стиль с вашим именем
+      if (t.tier === "premium") {
+        const cost = priceOf(code); haptic("select");
+        note.textContent = cost ? `«${t.title}» — живой фон, один раз и навсегда. Счёт придёт в чат, оплата звёздами Telegram.` : `«${t.title}» сейчас не продаётся.`;
+        button(cost ? `Купить за ${cost} ★` : "Не продаётся", "gold", cost ? () => send({ a: "buy", theme: code }, ["ПРЕМИУМ-КАРТА", t.title, "СЧЁТ В ЧАТЕ"], [null, "ink", "green"]) : null);
+        return;
+      }
+      const rest = Math.max(0, (t.level - level) * 100 - points); haptic("warning");
+      note.textContent = `Примерка · ${t.mark ? t.mark + " " : ""}${t.rarity} «${t.title}» — откроется на ${t.level} уровне, осталось ${rest} ${plural(rest, "очко", "очка", "очков")}.`;
+      button("Карта ещё закрыта", "primary", null);
+    };
+    const fill = () => {
+      grid.replaceChildren(...themesOf(tab).map(([code, t]) => {
+        const el = themeTile(code, t, code === theme, hasCard(code));
+        el.onclick = () => choose(code, t, el);
+        return el;
+      }));
+      grid.classList.toggle("wide", tab === "premium");
+      hint.textContent = { free: "Открыты сразу — меняйте когда угодно.", level: "Сделка — 100 очков, отзыв — 25, заявка — 10 (первые десять).",
+        premium: "Живой фон: ткань переливается, город едет, галактика вращается." }[tab];
+    };
+    const hint = h("div", { class: "tier-hint" }), pill = h("i", { class: "pill-bg" }), tabs = h("div", { class: "seg tiers" }, pill);
+    const move = (btn) => { if (btn) { pill.style.left = btn.offsetLeft + "px"; pill.style.width = btn.offsetWidth + "px"; } };
+    TIERS.forEach(([key, title]) => {
+      const btn = h("button", { class: key === tab ? "on" : "", "data-no-haptic": "1" }, title);
+      btn.onclick = () => { tab = key; tabs.querySelectorAll("button").forEach(x => x.classList.toggle("on", x === btn)); move(btn); haptic("select"); fill(); };
+      tabs.append(btn);
+    });
+    setTimeout(() => move(tabs.querySelector("button.on")), 30);
+    fill();
     const stat = (n, label, dec = 0, pre = "") => h("div", { class: "stat" },
       h("b", null, pre, n == null ? "—" : h("span", { "data-count": n, "data-dec": dec }, "0")), h("span", null, label));
     return h("div", null, top(true), h("div", { class: "mono amber" }, "ПРОФИЛЬ"), h("h1", { style: "margin:6px 0 14px" }, OFCard.displayName(U.nm)),
       cb.el,
       h("div", { class: "stat-row" }, stat(U.r || 0, "заявок"), stat(U.d || 0, "сделок"), stat(U.rt, "рейтинг", 1, U.rt != null ? "★ " : "")),
-      h("div", { class: "section" }, h("div", { class: "section-head" }, h("span", { class: "mono" }, "КОЛЛЕКЦИЯ СТИЛЕЙ"), h("span", { class: "mono amber" }, `${opened} / ${all.length}`)),
-        h("div", { class: "collection" }, h("div", { class: "bar" }, h("b", { style: `width:${opened / all.length * 100}%` })),
-          h("span", { class: "mono" }, next ? `${next[1].mark || ""} ЧЕРЕЗ ${left} ${plural(left, "СДЕЛКУ", "СДЕЛКИ", "СДЕЛОК")}` : "ВСЁ ОТКРЫТО")),
-        grid, note, h("div", { class: "actions" }, apply)),
+      h("div", { class: "section" }, h("div", { class: "section-head" }, h("span", { class: "mono" }, "КОЛЛЕКЦИЯ КАРТ"), h("span", { class: "mono amber" }, `${opened} / ${all.length}`)),
+        h("div", { class: "collection" }, h("b", { class: "lvl" }, String(level)), h("div", { class: "grow" },
+          h("div", { class: "lvl-line" }, h("span", null, `Уровень ${level}`), h("span", null, `${points} / 100`)),
+          h("div", { class: "bar" }, h("b", { style: `width:${points}%` })),
+          h("div", { class: "lvl-next" }, next ? `«${next[1].title}» — на ${next[1].level} уровне` : "Все карты за уровень открыты"))),
+        tabs, hint, grid, note, h("div", { class: "actions" }, apply)),
       h("div", { class: "section" }, h("div", { class: "list" },
-        h("button", { class: "row", onclick: () => send({ a: "page", to: "profile" }) }, h("div", { class: "ava", style: "background:var(--panel2)" }, icon("user")), h("div", { class: "body" }, h("div", { class: "title" }, "Профиль в боте"), h("div", { class: "sub" }, "анимация карты, фон чата, кабинет исполнителя"))),
-        h("button", { class: "row", onclick: () => send({ a: "page", to: "support" }) }, h("div", { class: "ava", style: "background:var(--panel2)" }, icon("help")), h("div", { class: "body" }, h("div", { class: "title" }, "Поддержка"), h("div", { class: "sub" }, "вопрос администратору OMNIFIND"))),
+        h("button", { class: "row", onclick: () => send({ a: "page", to: "profile" }) }, h("div", { class: "ava", style: "background:rgba(var(--ac),.12);color:var(--amber)" }, icon("user")), h("div", { class: "body" }, h("div", { class: "title" }, "Профиль в боте"), h("div", { class: "sub" }, "анимация карты, фон чата, кабинет исполнителя"))),
+        h("button", { class: "row", onclick: () => send({ a: "page", to: "support" }) }, h("div", { class: "ava", style: "background:rgba(var(--ac),.12);color:var(--amber)" }, icon("help")), h("div", { class: "body" }, h("div", { class: "title" }, "Поддержка"), h("div", { class: "sub" }, "вопрос администратору OMNIFIND"))),
         h("button", { class: "row danger", onclick: logout }, h("div", { class: "ava", style: "background:rgba(229,72,77,.1);color:var(--red)" }, icon("back")), h("div", { class: "body" }, h("div", { class: "title" }, "Выйти из OMNIFIND"), h("div", { class: "sub" }, "до следующего входа останутся только «Войти», «Регистрация» и «Правила»"))))),
       foot());
   };
@@ -838,7 +868,7 @@
           h("button", { class: "btn ghost", onclick: () => go("rules") }, "Правила")));
       return v;
     }
-    const video = h("video", { class: "login-bg", autoplay: true, muted: true, loop: true, playsinline: true, poster: "intro.jpg?v=19", src: "intro.mp4?v=19", "data-alt": "intro.webp?v=19" });
+    const video = h("video", { class: "login-bg", autoplay: true, muted: true, loop: true, playsinline: true, poster: "intro.jpg?v=20", src: "intro.mp4?v=20", "data-alt": "intro.webp?v=20" });
     video.muted = true;
     const eyeCanvas = h("canvas", { class: "eye", style: "width:min(64vw,260px)" });
     const C = 2 * Math.PI * 46;
@@ -965,7 +995,7 @@
     const p = DATA || {};
     const v = h("div");
     v.append(h("div", { class: "top" },
-      h("div", { class: "brand" }, h("div", { class: "logo" }, svg(I.shield, 'style="width:18px;height:18px;color:#eef1f5"')), h("div", null, h("b", null, "ОПЛАТА"), h("small", null, "ГАРАНТ OMNIFIND"))),
+      h("div", { class: "brand" }, h("div", { class: "logo" }, svg(I.shield, 'style="width:18px;height:18px;color:var(--amber)"')), h("div", null, h("b", null, "ОПЛАТА"), h("small", null, "ГАРАНТ OMNIFIND"))),
       h("div", { class: "pill" }, h("i", { class: "dot" }), p.c || "—")));
     v.append(h("div", { class: "mono" }, `${p.mt || ""}${p.dc ? " · СДЕЛКА " + p.dc : ""}`), h("div", { class: "spacer" }));
     // главное — точная сумма в монете: по ней бот находит перевод

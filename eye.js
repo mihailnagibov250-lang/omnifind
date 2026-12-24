@@ -5,7 +5,8 @@
   const CHARS = " .`'-:;,_~=+^!*/\\|()[]{}<>?ilrtcvxzjfJLYTI1sunoeaykhwgqpdbm7Z23456890%&$#@ГЛПИКЖШЩМФДБЮЯЭЁОРСЕНWMQB";
   const BINS = 18;
   const LEVELS = [0.13, 0.66];
-  const STOPS = [[0, [16, 18, 22]], [0.25, [48, 54, 64]], [0.5, [104, 116, 132]], [0.7, [172, 184, 198]], [0.86, [232, 236, 242]], [1, [255, 255, 255]]];   // строгий стиль: холодная сталь
+  // цвета исходного ролика допуска (scripts/ascii_eye.py, PALETTE): тёмно-синяя тень → сталь → тёплый белок
+  const STOPS = [[0, [4, 7, 16]], [0.18, [22, 32, 64]], [0.42, [70, 96, 150]], [0.7, [170, 190, 228]], [0.9, [238, 240, 250]], [1, [255, 236, 206]]];
 
   function lerp(a, b, t) { return a + (b - a) * t; }
   function color(v) {
@@ -25,7 +26,7 @@
       this.ctx = canvas.getContext("2d");
       this.base = opts.base || "assets/";
       this.hud = opts.hud !== false;
-      this.accent = opts.accent || "#eef1f5";
+      this.accent = opts.accent || "#ffc65c";
       this.running = false;
       this.target = { x: 0, y: 0 }; this.gaze = { x: 0, y: 0 };
       this.lastMove = 0; this.blinkSeq = null; this.nextBlink = performance.now() + 2200;
@@ -171,7 +172,7 @@
       const p = this.meta.pupil[f] || [0.5, 0.6];
       const x = p[0] * W, y = p[1] * H, r = W * 0.09;
       ctx.save();
-      ctx.strokeStyle = this.locked ? "#4cc38a" : this.accent; ctx.lineWidth = Math.max(1, W / 260); ctx.globalAlpha = 0.9;
+      ctx.strokeStyle = this.locked ? "#3ddc97" : this.accent; ctx.lineWidth = Math.max(1, W / 260); ctx.globalAlpha = 0.9;
       const s = r * 0.55;
       for (const [dx, dy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
         ctx.beginPath(); ctx.moveTo(x + dx * r, y + dy * (r - s)); ctx.lineTo(x + dx * r, y + dy * r); ctx.lineTo(x + dx * (r - s), y + dy * r); ctx.stroke();

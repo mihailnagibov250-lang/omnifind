@@ -6,7 +6,7 @@
    OFMark.Stage — тот же символ в 3D (рендер Blender): петля поиска и ролик «найдено». */
 (function () {
   "use strict";
-  const NS = "http://www.w3.org/2000/svg", V = "?v=19", SLOT = 45;                      // прорези смотрят вниз вправо
+  const NS = "http://www.w3.org/2000/svg", V = "?v=20", SLOT = 45;                      // прорези смотрят вниз вправо
   const reduce = matchMedia("(prefers-reduced-motion: reduce)").matches;
   const mk = (tag, attrs) => { const e = document.createElementNS(NS, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); return e; };
 

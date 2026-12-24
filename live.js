@@ -74,7 +74,7 @@
         let y = (s.y - py * 10 * depth - sy * 0.05 * depth) % H; if (y < 0) y += H;
         const a = (0.25 + 0.75 * s.z) * (0.65 + 0.35 * Math.sin(now * 0.0016 + s.tw));
         const r = 0.35 + s.z * 1.25;
-        ctx.fillStyle = `rgba(236,240,246,${a})`;                     // строгий стиль: только белые звёзды
+        ctx.fillStyle = `rgba(236,240,246,${a})`;                     // только белые звёзды
         ctx.fillRect(x, y, r, r);
         if (s.z > 0.82) { ctx.fillStyle = `rgba(236,240,246,${a * 0.16})`; ctx.fillRect(x - r * 1.5, y + r / 2 - 0.3, r * 4, 0.6); }
       }
@@ -97,7 +97,7 @@
   class RenderClock {
     constructor(el, opts = {}) { this.el = el; this.caption = (opts.caption || "").toUpperCase().slice(0, 12); this._p = 0; this.fill = null; }
     async load() {
-      const NS = "http://www.w3.org/2000/svg", V = "?v=19";
+      const NS = "http://www.w3.org/2000/svg", V = "?v=20";
       const stage = document.createElement("div"); stage.className = "rc-stage";
       const v = document.createElement("video"); v.className = "rc-video";
       Object.assign(v, { muted: true, loop: true, autoplay: true, playsInline: true, poster: "assets/clock.jpg" + V, src: "assets/clock.mp4" + V });
@@ -120,12 +120,12 @@
   // ---------- шапка раздела: рендер Blender (петля или кадр) и заголовок ----------
   function hero(name, opts = {}) {
     const wrap = document.createElement("div"); wrap.className = "hero-live" + (opts.slim ? " slim" : "");
-    const poster = `hero/${name}.jpg?v=19`;
+    const poster = `hero/${name}.jpg?v=20`;
     let media;
     if (opts.video && !LITE && !reduce) {
       media = document.createElement("video");
-      Object.assign(media, { muted: true, loop: true, playsInline: true, preload: "none", poster, src: `hero/${name}.mp4?v=19` });
-      media.dataset.alt = `hero/${name}.webp?v=19`;
+      Object.assign(media, { muted: true, loop: true, playsInline: true, preload: "none", poster, src: `hero/${name}.mp4?v=20` });
+      media.dataset.alt = `hero/${name}.webp?v=20`;
       media.setAttribute("playsinline", ""); media.setAttribute("muted", "");
       media.addEventListener("error", () => { const im = new Image(); im.src = poster; im.className = "kb"; media.replaceWith(im); });
     } else { media = new Image(); media.src = poster; media.className = "kb"; media.alt = ""; }

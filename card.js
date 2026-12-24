@@ -61,8 +61,9 @@
     canvas.width = L.w; canvas.height = L.h;
     const ctx = canvas.getContext("2d");
     await fontsReady();
-    const bg = await img(`cards/${code}.jpg`);
-    if (bg) ctx.drawImage(bg, 0, 0, L.w, L.h); else { ctx.fillStyle = theme.outer; ctx.fillRect(0, 0, L.w, L.h); }
+    const bg = opts.clear ? null : await img(`cards/${code}.jpg?v=20`);
+    if (opts.clear) ctx.clearRect(0, 0, L.w, L.h);                       // фон играет ролик под прозрачным холстом
+    else if (bg) ctx.drawImage(bg, 0, 0, L.w, L.h); else { ctx.fillStyle = theme.outer; ctx.fillRect(0, 0, L.w, L.h); }
 
     // аватар: фото Telegram или инициалы, кольцо-свечение
     const [cx, cy, r] = L.avatar;
@@ -85,7 +86,8 @@
     ctx.restore();
     ctx.textAlign = "left"; ctx.textBaseline = "alphabetic";
 
-    // имя, статус, ID
+    // имя, статус, ID: на пёстром фоне надписи держит мягкая тень
+    if (!theme.light) { ctx.shadowColor = "rgba(0,0,0,.6)"; ctx.shadowBlur = 14; ctx.shadowOffsetY = 2; }
     const [name, size] = fitName(ctx, displayName(u.nm), L.nameMax);
     ctx.fillStyle = theme.text; ctx.font = `700 ${size}px Unbounded`; ctx.fillText(name, L.name[0], L.name[1]);
     ctx.fillStyle = theme.accent; ctx.font = "600 32px Manrope"; ctx.fillText(u.s || "Участник", L.status[0], L.status[1]);
@@ -144,7 +146,7 @@
     canvas.width = L.w; canvas.height = L.h;
     const ctx = canvas.getContext("2d");
     await fontsReady();
-    const bg = await img(`cards/${code}.jpg`);
+    const bg = await img(`cards/${code}.jpg?v=20`);
     // фон оборота — фактура темы, размытая через уменьшение (ctx.filter в Safari нет) и затемнённая
     ctx.fillStyle = theme.outer; ctx.fillRect(0, 0, L.w, L.h);
     if (bg) {
@@ -294,18 +296,33 @@
   function block(u, opts = {}) {
     const front = document.createElement("canvas"), back = document.createElement("canvas");
     const wrap = document.createElement("div"); wrap.className = "card-wrap";
-    const rarity = (M().themes[opts.theme || u.t] || {}).unlock || 0;
-    wrap.innerHTML = `<div class="card-shadow"></div><div class="idcard3d${rarity >= 3 ? " rare" : ""}">
+    const rare = (code) => { const t = M().themes[code] || {}; return t.tier === "premium" || (t.level || 1) >= 4; };
+    wrap.innerHTML = `<div class="card-shadow"></div><div class="idcard3d${rare(opts.theme || u.t) ? " rare" : ""}">
       <div class="face side-a"></div><div class="face side-b"></div></div>
       <div class="card-hint"><span>↻</span> коснитесь или потяните — карта перевернётся</div>`;
     const [ff, fb] = wrap.querySelectorAll(".face");
     ff.append(front); fb.append(back);
     for (const f of [ff, fb]) { const g = document.createElement("i"); g.className = "glare"; f.append(g); }
     const foil = document.createElement("i"); foil.className = "foil"; ff.append(foil);
+    // премиум: под надписями крутится петля. Слабый телефон и «меньше движения» — обычная картинка
+    const calm = document.documentElement.classList.contains("lite") || matchMedia("(prefers-reduced-motion: reduce)").matches;
+    let film = null;
+    const live = (code) => {
+      if (film && film.dataset.code === code) return true;
+      if (film) { film.pause(); film.removeAttribute("src"); film.load(); film.remove(); film = null; }
+      if (calm || !(M().themes[code] || {}).live) return false;
+      film = document.createElement("video");
+      Object.assign(film, { muted: true, loop: true, playsInline: true, autoplay: true, poster: `cards/${code}.jpg?v=20`, src: `cards/live/${code}.mp4?v=20` });
+      film.className = "film"; film.dataset.code = code; film.setAttribute("muted", ""); film.setAttribute("playsinline", "");
+      ff.prepend(film);
+      const p = film.play(); if (p) p.catch(() => {});                    // энергосбережение: остаётся постер — та же карта без движения
+      return true;
+    };
     const draw = (o = {}) => {
       const t = o.theme || opts.theme || u.t;
-      wrap.querySelector(".idcard3d").classList.toggle("rare", ((M().themes[t] || {}).unlock || 0) >= 3);
-      return Promise.all([drawCard(front, u, { ...opts, ...o }), drawBack(back, u, { ...opts, ...o })])
+      wrap.querySelector(".idcard3d").classList.toggle("rare", rare(t));
+      const clear = live(t);
+      return Promise.all([drawCard(front, u, { ...opts, ...o, clear }), drawBack(back, u, { ...opts, ...o })])
         .catch(() => {}).finally(() => wrap.classList.add("ready"));
     };
     draw();
