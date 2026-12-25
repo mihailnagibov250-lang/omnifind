@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
   <meta name="color-scheme" content="dark">
-  <meta name="theme-color" content="#060709">
+  <meta name="theme-color" content="#000000">
   <title>OMNIFIND</title>
   <link rel="icon" href="data:,">
   <meta name="referrer" content="no-referrer">
@@ -12,36 +12,33 @@
   <link rel="preload" href="fonts/Manrope.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/Unbounded.woff2" as="font" type="font/woff2" crossorigin>
   <link rel="preload" href="fonts/JetBrainsMono.woff2" as="font" type="font/woff2" crossorigin>
-  <script src="env.js?v=20"></script>
-  <link rel="stylesheet" href="app.css?v=20">
+  <script src="env.js?v=21"></script>
+  <link rel="stylesheet" href="app.css?v=21">
   <script async src="https://telegram.org/js/telegram-web-app.js"></script>
 </head>
 <body>
-  <div id="fx" aria-hidden="true"><canvas id="space"></canvas><div class="sweep"></div><div class="grid"></div><div class="grain"></div><div class="scanlines"></div><div class="vignette"></div></div>
   <main id="app"></main>
 
   <section id="boot" aria-label="Загрузка">
     <div class="boot-frame">
-      <i class="corner c-tl"></i><i class="corner c-tr"></i><i class="corner c-bl"></i><i class="corner c-br"></i>
-      <div class="boot-top"><span>OMNIFIND // НАВИГАЦИЯ</span></div>
       <canvas id="boot-eye" class="eye" width="10" height="10"></canvas>
       <div class="boot-board" id="boot-board"></div>
       <div class="boot-bar"><i id="boot-fill"></i></div>
-      <div class="boot-bottom"><span id="boot-step">ЗАГРУЗКА</span></div>
+      <div class="boot-bottom"><span id="boot-step">Загрузка</span></div>
     </div>
   </section>
 
   <div id="sheet" class="sheet" hidden></div>
   <div id="toast" role="status"></div>
 
-  <script src="inflate.js?v=20"></script>
-  <script src="meta.js?v=20"></script>
-  <script src="mark.js?v=20"></script>
-  <script src="eye.js?v=20"></script>
-  <script src="flap.js?v=20"></script>
-  <script src="fx.js?v=20"></script>
-  <script src="card.js?v=20"></script>
-  <script src="live.js?v=20"></script>
-  <script src="app.js?v=20"></script>
+  <script src="inflate.js?v=21"></script>
+  <script src="meta.js?v=21"></script>
+  <script src="mark.js?v=21"></script>
+  <script src="eye.js?v=21"></script>
+  <script src="flap.js?v=21"></script>
+  <script src="fx.js?v=21"></script>
+  <script src="card.js?v=21"></script>
+  <script src="live.js?v=21"></script>
+  <script src="app.js?v=21"></script>
 </body>
 </html>
