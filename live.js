@@ -49,7 +49,7 @@
   class RenderClock {
     constructor(el, opts = {}) { this.el = el; this.caption = (opts.caption || "").toUpperCase().slice(0, 12); this._p = 0; this.fill = null; }
     async load() {
-      const NS = "http://www.w3.org/2000/svg", V = "?v=21";
+      const NS = "http://www.w3.org/2000/svg", V = "?v=22";
       const stage = document.createElement("div"); stage.className = "rc-stage";
       const v = document.createElement("video"); v.className = "rc-video";
       Object.assign(v, { muted: true, loop: true, autoplay: true, playsInline: true, poster: "assets/clock.jpg" + V, src: "assets/clock.mp4" + V });
@@ -72,12 +72,12 @@
   // ---------- шапка раздела: рендер Blender (петля или кадр) и заголовок ----------
   function hero(name, opts = {}) {
     const wrap = document.createElement("div"); wrap.className = "hero-live" + (opts.slim ? " slim" : "");
-    const poster = `hero/${name}.jpg?v=21`;
+    const poster = `hero/${name}.jpg?v=22`;
     let media;
     if (opts.video && !LITE && !reduce) {
       media = document.createElement("video");
-      Object.assign(media, { muted: true, loop: true, playsInline: true, preload: "none", poster, src: `hero/${name}.mp4?v=21` });
-      media.dataset.alt = `hero/${name}.webp?v=21`;
+      Object.assign(media, { muted: true, loop: true, playsInline: true, preload: "none", poster, src: `hero/${name}.mp4?v=22` });
+      media.dataset.alt = `hero/${name}.webp?v=22`;
       media.setAttribute("playsinline", ""); media.setAttribute("muted", "");
       media.addEventListener("error", () => { const im = new Image(); im.src = poster; im.className = "kb"; media.replaceWith(im); });
     } else { media = new Image(); media.src = poster; media.className = "kb"; media.alt = ""; }

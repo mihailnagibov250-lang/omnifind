@@ -61,7 +61,7 @@
     canvas.width = L.w; canvas.height = L.h;
     const ctx = canvas.getContext("2d");
     await fontsReady();
-    const bg = opts.clear ? null : await img(`cards/${code}.jpg?v=21`);
+    const bg = opts.clear ? null : await img(`cards/${code}.jpg?v=22`);
     if (opts.clear) ctx.clearRect(0, 0, L.w, L.h);                       // фон играет ролик под прозрачным холстом
     else if (bg) ctx.drawImage(bg, 0, 0, L.w, L.h); else { ctx.fillStyle = theme.outer; ctx.fillRect(0, 0, L.w, L.h); }
 
@@ -146,7 +146,7 @@
     canvas.width = L.w; canvas.height = L.h;
     const ctx = canvas.getContext("2d");
     await fontsReady();
-    const bg = await img(`cards/${code}.jpg?v=21`);
+    const bg = await img(`cards/${code}.jpg?v=22`);
     // фон оборота — фактура темы, размытая через уменьшение (ctx.filter в Safari нет) и затемнённая
     ctx.fillStyle = theme.outer; ctx.fillRect(0, 0, L.w, L.h);
     if (bg) {
@@ -312,7 +312,7 @@
       if (film) { film.pause(); film.removeAttribute("src"); film.load(); film.remove(); film = null; }
       if (calm || !(M().themes[code] || {}).live) return false;
       film = document.createElement("video");
-      Object.assign(film, { muted: true, loop: true, playsInline: true, autoplay: true, poster: `cards/${code}.jpg?v=21`, src: `cards/live/${code}.mp4?v=21` });
+      Object.assign(film, { muted: true, loop: true, playsInline: true, autoplay: true, poster: `cards/${code}.jpg?v=22`, src: `cards/live/${code}.mp4?v=22` });
       film.className = "film"; film.dataset.code = code; film.setAttribute("muted", ""); film.setAttribute("playsinline", "");
       ff.prepend(film);
       const p = film.play(); if (p) p.catch(() => {});                    // энергосбережение: остаётся постер — та же карта без движения

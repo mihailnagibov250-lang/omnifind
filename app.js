@@ -52,6 +52,7 @@
   }
   const svg = (d, extra = "") => { const s = h("span", { html: `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" ${extra}>${d}</svg>` }); return s.firstChild; };
   const I = {
+    right: '<path d="M9 5l7 7-7 7"/>',
     plus: '<path d="M12 5v14M5 12h14"/>',
     list: '<rect x="4" y="4" width="16" height="16" rx="3"/><path d="M8 9h8M8 13h8M8 17h5"/>',
     chat: '<path d="M5 18l-1 3 4-2h9a3 3 0 003-3V7a3 3 0 00-3-3H7a3 3 0 00-3 3v9"/><path d="M8 10h8M8 13h5"/>',
@@ -252,7 +253,7 @@
       withBack && stack.length ? h("button", { class: "back", onclick: back }, icon("back"), "Назад")
         : h("div", { class: "brand" }, logo(),
           h("b", null, "OMNIFIND")),
-      net ? h("div", { class: "net" }, netText(h("b", { "data-roll": "1" }), "{n}"), h("span", null, "исполнителей в сети")) : null);
+      net ? h("div", { class: "net" }, netText(h("b", { "data-roll": "1" }), "{n}"), h("span", null, "в сети")) : null);
   }
   // знак в шапке — состояние поиска: кольца вращаются, пока открытая заявка ждёт предложений
   function logo() {
@@ -363,7 +364,7 @@
     const v = h("div");
     v.append(top(false));
     if (reg.step === 0) {
-      const video = h("video", { autoplay: true, muted: true, loop: true, playsinline: true, poster: "intro.jpg?v=21", src: "intro.mp4?v=21", "data-alt": "intro.webp?v=21" });
+      const video = h("video", { autoplay: true, muted: true, loop: true, playsinline: true, poster: "intro.jpg?v=22", src: "intro.mp4?v=22", "data-alt": "intro.webp?v=22" });
       video.muted = true;
       v.append(
         h("div", { class: "hero" }, video),
@@ -374,12 +375,12 @@
           h("div", { class: "stat" }, netNow() ? netText(h("b"), "{n}") : h("b", null, "—"), h("span", null, "исполнителей в сети")),
           h("div", { class: "stat" }, h("b", null, "0 ₽"), h("span", null, "комиссия для вас")),
           h("div", { class: "stat" }, h("b", null, "100%"), h("span", null, "под гарантом"))),
-        h("div", { class: "actions" }, h("button", { class: "btn primary", onclick: () => { reg.step = 1; render("register", null, false); } }, "Начать регистрацию", icon("arrow")),
+        h("div", { class: "actions" }, h("button", { class: "btn primary", onclick: () => { reg.step = 1; render("register", null, false); } }, "Начать регистрацию"),
           h("div", { class: "pair" }, h("button", { class: "btn ghost", onclick: () => go("rules") }, "Правила"),
             h("button", { class: "btn ghost", onclick: () => { reg.step = 0; render("login", null, false); } }, "Войти по ID"))));
     } else if (reg.step === 1) {
       const check = h("button", { class: "check" + (reg.accept ? " on" : "") }, h("span", { class: "box" }), "Принимаю правила OMNIFIND");
-      const next = h("button", { class: "btn primary", disabled: !reg.accept, onclick: () => { reg.step = 2; render("register", null, false); } }, "Дальше", icon("arrow"));
+      const next = h("button", { class: "btn primary", disabled: !reg.accept, onclick: () => { reg.step = 2; render("register", null, false); } }, "Дальше");
       check.onclick = () => { reg.accept = !reg.accept; check.classList.toggle("on", reg.accept); next.disabled = !reg.accept; haptic("light"); };
       const item = (ic, b, s) => h("div", { class: "rule-item" }, h("div", { class: "ic" }, icon(ic)), h("div", null, h("b", null, b), h("span", null, s)));
       v.append(steps(1, 2), h("div", { class: "mono" }, "Шаг 1 из 2"), h("div", { class: "spacer" }),
@@ -407,7 +408,7 @@
         h("h1", null, "Ваша ID-карта"), h("div", { class: "spacer" }), wrap, grid,
         h("div", { class: "mono dim", style: "margin-top:12px" }, `Ещё ${Object.keys(META.themes).length - themesOf("free").length} карт — в профиле`),
         h("div", { class: "actions" }, h("button", { class: "btn green", onclick: () => send({ a: "reg", theme: reg.theme, accept: 1 },
-          ["ПРОВЕРКА ДОСТУПА", OFCard.displayName(U.nm).toUpperCase().slice(0, 18), "ВЫДАЧА ID", "ДОСТУП РАЗРЕШЁН"], [null, "ink", null, "green"]) }, "Получить ID", icon("arrow"))));
+          ["ПРОВЕРКА ДОСТУПА", OFCard.displayName(U.nm).toUpperCase().slice(0, 18), "ВЫДАЧА ID", "ДОСТУП РАЗРЕШЁН"], [null, "ink", null, "green"]) }, "Получить ID")));
     }
     return v;
   };
@@ -520,7 +521,7 @@
     if (deals.length) v.append(section("Сделки", deals.length, () => go("deals"), h("div", { class: "list" }, deals.slice(0, 2).map(dealCard))));
     if (reqs.length) v.append(section("Заявки", reqs.length, () => go("requests"), h("div", { class: "list" }, reqs.slice(0, 3).map((r) => reqCard(r)))));
 
-    const line = (name, title, sub) => h("button", { class: "ix", onclick: () => go(name) }, h("b", null, title), sub && sub.nodeType ? sub : h("span", null, sub), icon("arrow"));
+    const line = (name, title, sub) => h("button", { class: "ix", onclick: () => go(name) }, h("b", null, title), sub && sub.nodeType ? sub : h("span", null, sub), icon("right"));
     v.append(h("div", { class: "section" }, h("div", { class: "section-head" }, h("span", { class: "mono" }, "ID-карта"), h("span", { class: "mono dim" }, U.since ? "с " + U.since : "")), cardBlock(U).el,
       h("nav", { class: "index" },
         line("profile", "Профиль", "карта и коллекция"), line("help", "Помощь", "вопросы и поддержка"), line("rules", "Правила", "коротко и целиком"),
@@ -557,7 +558,7 @@
       r.desc.length > 22 ? h("p", { class: "rq-text" }, r.desc) : null,
       h("div", { class: "facts" }, fact("Бюджет", "до " + money(r.budget)), fact("Срочность", clean(urgs[r.urg] || "")), fact("Направление", r.catKey === "any" ? "" : r.cat), fact("Получение", r.dlv),
         live ? fact("Изучают", r.views ? String(r.views) : "пока никто") : null, live && r.best ? fact("Лучшая цена", money(r.best)) : null, live && r.till ? fact("В поиске до", day(r.till)) : null),
-      offers.length ? compare(offers, r) : live ? h("div", { class: "wait" }, "Предложений пока нет. Бот пришлёт каждое сразу, как оно появится.") : null,
+      offers.length ? compare(offers, r) : live && r.offers ? h("div", { class: "wait" }, "Предложения уже ждут в чате с ботом.") : live ? h("div", { class: "wait" }, "Предложений пока нет. Бот пришлёт каждое сразу, как оно появится.") : null,
       h("div", { class: "pair" },
         h("button", { class: "btn small " + (live && r.offers ? "primary" : "ghost"), onclick: () => send({ a: "page", to: "req", id: r.id }, ["ЗАЯВКА", r.code, "ОТКРЫВАЮ"], [null, "ink", "green"]) }, "Открыть в чате"),
         h("button", { class: "btn small ghost", onclick: () => again(r) }, "Повторить")));
@@ -578,7 +579,7 @@
     return h("div", { class: "cmp" }, h("div", { class: "mono" }, offers.length > 1 ? "Сравнение предложений" : "Предложение"),
       offers.map(([id, price, eta, rate, cnt, done, note]) => h("button", { class: "of", onclick: () => send({ a: "offer", id }, ["ПРЕДЛОЖЕНИЕ", money(price).replace(" ₽", "₽"), "ОТКРЫВАЮ"], [null, "ink", "green"]) },
         h("div", { class: "of-top" }, h("b", null, money(price)), offers.length > 1 && price === lo && only(prices, lo) ? h("span", { class: "chip green" }, "ниже цена") : null,
-          offers.length > 1 && cnt && rate === hi && only(rates, hi) ? h("span", { class: "chip" }, "выше рейтинг") : null, icon("arrow")),
+          offers.length > 1 && cnt && rate === hi && only(rates, hi) ? h("span", { class: "chip" }, "выше рейтинг") : null, icon("right")),
         h("div", { class: "of-bar" }, h("i", { style: `transform:scaleX(${Math.min(1, price / Math.max(1, r.budget)).toFixed(3)})` })),
         h("div", { class: "of-sub" }, h("span", null, eta), h("span", null, cnt ? `★ ${rate} · ${cnt} ${plural(cnt, "отзыв", "отзыва", "отзывов")}` : "без отзывов"), h("span", null, `${done} ${plural(done, "сделка", "сделки", "сделок")}`)),
         note ? h("div", { class: "of-note" }, note) : null)),
@@ -592,10 +593,9 @@
   }
 
   function howItWorks() {
-    const s = (n, b, t) => h("div", { class: "tl on" }, h("i", null, n), h("div", null, h("b", null, b), h("div", { class: "muted", style: "font-size:12.5px" }, t)));
+    const s = (n, b, t) => h("div", { class: "tl on" }, h("i", null, n), h("div", null, h("b", null, b), h("div", { class: "muted" }, t)));
     return h("div", { class: "section" }, h("div", { class: "section-head" }, h("span", { class: "mono" }, "Как работает гарант")),
-      OFLive.hero("home", { slim: true }),
-      h("div", { class: "panel" }, h("div", { class: "timeline" },
+      h("div", { class: "panel flow" }, OFLive.hero("home", { slim: true }), h("div", { class: "timeline" },
         s("1", "Заявка", "Описание и бюджет. Дороже вам не предложат."),
         s("2", "Чат сделки", "Выбираете предложение — открывается чат. Контакты скрыты с обеих сторон."),
         s("3", "Оплата в гарант", "Криптой: USDT, BTC, ETH, TON, LTC, SOL. Исполнитель этих денег ещё не видит."),
@@ -645,7 +645,7 @@
       groups.length > 2 ? tabs : null,
       rows.length > 1 ? h("div", { class: "tools" }, h("span", { class: "mono" }, `${rows.length} ${plural(rows.length, "заявка", "заявки", "заявок")}`), sort) : null,
       rows.length ? box : emptyBox("Заявок пока нет. Напишите, что нужно, — исполнители пришлют предложения."),
-      h("div", { class: "actions" }, h("button", { class: "btn primary", onclick: () => go("request") }, "Новая заявка", icon("arrow")),
+      h("div", { class: "actions" }, h("button", { class: "btn primary", onclick: () => go("request") }, "Новая заявка"),
         h("button", { class: "btn ghost", onclick: () => send({ a: "page", to: "my" }) }, "Все заявки в боте")), foot());
   };
 
@@ -693,7 +693,7 @@
     })();
     const toBudget = (p) => Math.round(Math.exp(Math.log(bmin) + (Math.log(Math.min(bmax, 3000000)) - Math.log(bmin)) * p / 1000) / 100) * 100 || bmin;
     const fromBudget = (b) => Math.round((Math.log(Math.max(bmin, b)) - Math.log(bmin)) / (Math.log(Math.min(bmax, 3000000)) - Math.log(bmin)) * 1000);
-    const submit = h("button", { class: "btn primary" }, "Отправить сигнал", icon("arrow"));
+    const submit = h("button", { class: "btn primary" }, "Отправить сигнал");
     const why = h("div", { class: "mono dim", "aria-live": "polite" });
     const dlv = h("input", { class: "input", maxlength: 200, placeholder: "Город, доставка или «онлайн»" });
     dlv.addEventListener("input", () => valid());
@@ -762,7 +762,7 @@
     grow(); valid();
     const view = h("div", null, top(true), OFLive.hero("request", { video: true, slim: true, title: "Что найдём?" }),
       h("div", { class: "field" }, h("label", null, h("span", { class: "mono" }, "Описание"), counter), desc, hintBox),
-      h("div", { class: "field" }, h("label", null, h("span", { class: "mono" }, "Бюджет")), h("div", { class: "money-input" }, amount, h("span", null, "₽")), range.el, quick),
+      h("div", { class: "field" }, h("label", null, h("span", { class: "mono" }, "Бюджет")), h("div", { class: "panel" }, h("div", { class: "money-input" }, amount, h("span", null, "₽")), range.el, quick)),
       h("div", { class: "field" }, h("label", null, h("span", { class: "mono" }, "Направление")), choice(cats, "cat", "chips")),
       h("div", { class: "field" }, h("label", null, h("span", { class: "mono" }, "Срочность")), choice(urgs, "urg", "seg")),
       h("div", { class: "field" }, h("label", null, h("span", { class: "mono" }, "Где и как получить")), dlv),
@@ -780,9 +780,9 @@
   // плитка: фон карты, название, знак редкости; закрытая — замок с уровнем, премиум — цена
   function themeTile(code, t, on, open) {
     const lock = !open && t.tier === "level", sale = !open && t.tier === "premium";
-    return h("button", { class: "theme" + (on ? " on" : "") + (lock ? " locked" : ""), "data-n": lock ? t.level : null, "data-r": t.tier === "premium" ? "live" : t.level,
-      "data-no-haptic": "1", "aria-label": t.title + (lock ? `, откроется на ${t.level} уровне` : sale ? `, ${priceOf(code)} звёзд` : ""), style: `background-image:url(cards/${code}.jpg?v=21)` },
-      sale ? h("em", null, `${priceOf(code)} ★`) : t.mark ? h("i", null, t.mark) : null, h("span", null, t.title));
+    return h("button", { class: "theme" + (on ? " on" : "") + (lock ? " locked" : ""), "data-r": t.tier === "premium" ? "live" : t.level,
+      "data-no-haptic": "1", "aria-label": t.title + (lock ? `, откроется на ${t.level} уровне` : sale ? `, ${priceOf(code)} звёзд` : "") },
+      h("span", { class: "pic", "data-n": lock ? t.level : null, style: `background-image:url(cards/${code}.jpg?v=22)` }), h("b", null, t.title), sale ? h("em", null, `${priceOf(code)} ★`) : null);
   }
 
   VIEWS.profile = () => {
@@ -868,11 +868,11 @@
     if (!U.ok) {
       v.append(OFLive.hero("rules", { title: "Сначала регистрация" }),
         h("p", { class: "lead" }, "ID ещё не выдан. Регистрация — два шага: правила и ваша ID-карта. Меньше минуты."),
-        h("div", { class: "actions" }, h("button", { class: "btn primary", onclick: () => { reg.step = 0; U.reg = 0; render("register", null, false); } }, "Регистрация", icon("arrow")),
+        h("div", { class: "actions" }, h("button", { class: "btn primary", onclick: () => { reg.step = 0; U.reg = 0; render("register", null, false); } }, "Регистрация"),
           h("button", { class: "btn ghost", onclick: () => go("rules") }, "Правила")));
       return v;
     }
-    const video = h("video", { class: "login-bg", autoplay: true, muted: true, loop: true, playsinline: true, poster: "intro.jpg?v=21", src: "intro.mp4?v=21", "data-alt": "intro.webp?v=21" });
+    const video = h("video", { class: "login-bg", autoplay: true, muted: true, loop: true, playsinline: true, poster: "intro.jpg?v=22", src: "intro.mp4?v=22", "data-alt": "intro.webp?v=22" });
     video.muted = true;
     const eyeCanvas = h("canvas", { class: "eye", style: "width:min(64vw,260px)" });
     const face = () => h("span", { class: "hold-in" }, h("b", null, "Войти"), icon("eye"));   // удержание заливает кнопку слева направо
@@ -934,14 +934,14 @@
         h("div", { class: "line3" }, h("i", null, "3"), "Деньги уходят исполнителю только после вашего «получил».")),
       h("div", { class: "section" }, h("div", { class: "section-head" }, h("span", { class: "mono" }, "Полностью"), h("span", { class: "mono" }, "нажмите на пункт")), acc),
       h("div", { class: "actions" }, signed ? h("button", { class: "btn ghost", onclick: () => stack.length ? back() : render("home", null, false) }, "Понятно")
-        : h("button", { class: "btn primary", onclick: () => { reg.accept = true; reg.step = 2; render("register", null, false); } }, "Принимаю — к ID-карте", icon("arrow"))),
+        : h("button", { class: "btn primary", onclick: () => { reg.accept = true; reg.step = 2; render("register", null, false); } }, "Принимаю — к ID-карте")),
       foot());
   };
 
   // ---------- помощь: как устроено, частые вопросы, поддержка ----------
   VIEWS.help = () => {
     const rl = (DATA && DATA.rl) || { ar: 72 };
-    const s = (n, b, t) => h("div", { class: "tl on" }, h("i", null, n), h("div", null, h("b", null, b), h("div", { class: "muted", style: "font-size:12.5px" }, t)));
+    const s = (n, b, t) => h("div", { class: "tl on" }, h("i", null, n), h("div", null, h("b", null, b), h("div", { class: "muted" }, t)));
     const faq = [
       ["Сколько это стоит?", "Для покупателя комиссия 0 ₽. Вы платите ровно сумму счёта — она не может быть выше вашего бюджета."],
       ["Как защищены деньги?", "Оплата уходит в гарант OMNIFIND и ждёт, пока вы не подтвердите получение. Если что-то не так — спор в чате сделки, решает арбитр."],
@@ -967,7 +967,7 @@
         s("6", "Гарант", "Деньги ждут, пока вы не подтвердите получение."))),
       h("div", { class: "section" }, h("div", { class: "section-head" }, h("span", { class: "mono" }, "Частые вопросы")), acc),
       h("div", { class: "actions" },
-        h("button", { class: "btn primary", onclick: () => send({ a: "page", to: "support" }, ["ПОДДЕРЖКА", "КАНАЛ ОТКРЫТ"], [null, "green"]) }, "Написать в поддержку", icon("chat")),
+        h("button", { class: "btn primary", onclick: () => send({ a: "page", to: "support" }, ["ПОДДЕРЖКА", "КАНАЛ ОТКРЫТ"], [null, "green"]) }, "Написать в поддержку"),
         h("div", { class: "pair" }, h("button", { class: "btn ghost", onclick: () => go("rules") }, "Правила"),
           h("button", { class: "btn ghost", onclick: () => send({ a: "page", to: "help" }) }, "Помощь в боте"))),
       foot());
@@ -997,7 +997,7 @@
     const v = h("div");
     v.append(h("div", { class: "top" },
       h("div", { class: "brand" }, h("div", { class: "logo" }, svg(I.shield, 'style="width:18px;height:18px;color:var(--amber)"')), h("b", null, "Оплата")),
-      h("div", { class: "net" }, h("b", null, p.c || "—"), h("span", null, "номер платежа"))));
+      h("div", { class: "net" }, h("b", null, p.c || "—"))));
     v.append(h("div", { class: "mono" }, `${p.mt || ""}${p.dc ? " · сделка " + p.dc : ""}`), h("div", { class: "spacer" }));
     // главное — точная сумма в монете: по ней бот находит перевод
     const amountEl = h("div", { class: "amount" }, String(p.ca || "0"), h("small", null, " " + (p.cur || "")));
@@ -1013,9 +1013,9 @@
       drawQR(c, p.qr);
     }
     const rows = h("div", { class: "list", style: "margin-top:14px" });
-    if (p.addr) rows.append(h("button", { class: "copy", onclick: () => copy(p.addr, "Адрес скопирован") }, h("code", null, p.addr), h("span", { class: "mono" }, "Адрес")));
-    rows.append(h("button", { class: "copy", onclick: () => copy(String(p.ca), "Сумма скопирована") }, h("code", null, `${p.ca} ${p.cur}`), h("span", { class: "mono" }, "Сумма")));
-    if (p.memo) rows.append(h("button", { class: "copy", onclick: () => copy(p.memo, "Комментарий скопирован") }, h("code", null, p.memo), h("span", { class: "mono" }, "Комментарий")));
+    if (p.addr) rows.append(h("button", { class: "copy", onclick: () => copy(p.addr, "Адрес скопирован") }, h("div", null, h("span", { class: "mono" }, "Адрес"), h("code", null, p.addr)), icon("copy")));
+    rows.append(h("button", { class: "copy", onclick: () => copy(String(p.ca), "Сумма скопирована") }, h("div", null, h("span", { class: "mono" }, "Сумма"), h("code", null, `${p.ca} ${p.cur}`)), icon("copy")));
+    if (p.memo) rows.append(h("button", { class: "copy", onclick: () => copy(p.memo, "Комментарий скопирован") }, h("div", null, h("span", { class: "mono" }, "Комментарий"), h("code", null, p.memo)), icon("copy")));
     v.append(rows);
     if (p.hint) v.append(h("div", { class: "warn" }, h("b", null, "Сеть: "), p.hint));
     if (p.lk) v.append(h("div", { class: "actions", style: "margin-top:12px" }, h("button", { class: "btn", onclick: () => { haptic("light"); try { tg.openLink(p.lk); } catch (e) { location.href = p.lk; } } }, "Открыть в Tonkeeper")));
@@ -1039,7 +1039,7 @@
     };
     tick();
 
-    const s = (n, b, t, on) => h("div", { class: "tl" + (on ? " on" : "") }, h("i", null, n), h("div", null, h("b", null, b), h("div", { class: "muted", style: "font-size:12.5px" }, t)));
+    const s = (n, b, t, on) => h("div", { class: "tl" + (on ? " on" : "") }, h("i", null, n), h("div", null, h("b", null, b), h("div", { class: "muted" }, t)));
     v.append(h("div", { class: "section" }, h("div", { class: "section-head" }, h("span", { class: "mono" }, "Порядок")),
       h("div", { class: "panel" }, h("div", { class: "timeline" },
         s("1", `Переведите ровно ${p.ca} ${p.cur}`, `Одним переводом в сети ${p.nw}. Комиссию сети платит отправитель.`, true),
