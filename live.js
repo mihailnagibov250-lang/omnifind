@@ -43,13 +43,61 @@
     });
   }
 
+  // ---------- космос: звёзды в три слоя, туманность, падающие звёзды; параллакс от пальца и наклона ----------
+  function Space(canvas) {
+    const ctx = canvas.getContext("2d");
+    let W = 0, H = 0, dpr = 1, stars = [], meteors = [], px = 0, py = 0, tx = 0, ty = 0, run = true, last = 0;
+    const resize = () => {
+      dpr = LITE ? 1 : Math.min(2, devicePixelRatio || 1); W = innerWidth; H = innerHeight;
+      canvas.width = W * dpr; canvas.height = H * dpr; canvas.style.width = W + "px"; canvas.style.height = H + "px";
+      const n = Math.round(W * H / (LITE ? 6000 : 2600));
+      stars = Array.from({ length: n }, () => ({ x: Math.random() * W, y: Math.random() * H, z: Math.random() ** 2.2,
+        tw: Math.random() * 6.28 }));
+    };
+    resize(); addEventListener("resize", resize);
+    addEventListener("pointermove", (e) => { tx = (e.clientX / W - 0.5) * 2; ty = (e.clientY / H - 0.5) * 2; }, { passive: true });
+    addEventListener("deviceorientation", (e) => { if (e.gamma == null) return; tx = Math.max(-1, Math.min(1, e.gamma / 30)); ty = Math.max(-1, Math.min(1, (e.beta - 40) / 30)); }, { passive: true });
+    document.addEventListener("visibilitychange", () => { run = !document.hidden; if (run) requestAnimationFrame(tick); });
+    const scrollY = () => window.scrollY || 0;
+    function tick(now) {
+      if (!run) return;
+      requestAnimationFrame(tick);
+      if (now - last < (LITE ? 66 : 33)) return;                       // 30 к/с (слабым — 15) хватает, батарея важнее
+      last = now;
+      px += (tx - px) * 0.04; py += (ty - py) * 0.04;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, W, H);
+      const sy = scrollY();
+      for (const s of stars) {
+        const depth = 0.2 + s.z * 1.8;
+        let x = (s.x - px * 14 * depth + now * 0.002 * depth) % W; if (x < 0) x += W;
+        let y = (s.y - py * 10 * depth - sy * 0.05 * depth) % H; if (y < 0) y += H;
+        const a = (0.25 + 0.75 * s.z) * (0.65 + 0.35 * Math.sin(now * 0.0016 + s.tw));
+        const r = 0.35 + s.z * 1.25;
+        ctx.fillStyle = `rgba(236,240,246,${a})`;                     // только белые звёзды
+        ctx.fillRect(x, y, r, r);
+        if (s.z > 0.82) { ctx.fillStyle = `rgba(236,240,246,${a * 0.16})`; ctx.fillRect(x - r * 1.5, y + r / 2 - 0.3, r * 4, 0.6); }
+      }
+      if (!reduce && Math.random() < 0.004 && meteors.length < 2) meteors.push({ x: Math.random() * W, y: Math.random() * H * 0.4, l: 0, v: 7 + Math.random() * 6 });
+      meteors = meteors.filter((m) => {
+        m.l += 1; const len = 80, k = m.l / 40;
+        const x = m.x - m.l * m.v * 0.8, y = m.y + m.l * m.v * 0.35;
+        const g = ctx.createLinearGradient(x, y, x + len, y - len * 0.44);
+        g.addColorStop(0, `rgba(232,237,243,${0.9 * (1 - k)})`); g.addColorStop(1, "rgba(232,237,243,0)");
+        ctx.strokeStyle = g; ctx.lineWidth = 1.2; ctx.beginPath(); ctx.moveTo(x, y); ctx.lineTo(x + len, y - len * 0.44); ctx.stroke();
+        return k < 1;
+      });
+    }
+    requestAnimationFrame(tick);
+  }
+
   // ---------- часы поиска в приложении: петля рендера Blender (строгий хронометр) + тонкое кольцо прогресса ----------
   // В чате бота часы — из знаков Брайля (по-другому Telegram не умеет); здесь — настоящий рендер, без точек.
   // Если телефон в энергосбережении не запускает видео, kick() подменяет его анимированной WebP (data-alt).
   class RenderClock {
     constructor(el, opts = {}) { this.el = el; this.caption = (opts.caption || "").toUpperCase().slice(0, 12); this._p = 0; this.fill = null; }
     async load() {
-      const NS = "http://www.w3.org/2000/svg", V = "?v=22";
+      const NS = "http://www.w3.org/2000/svg", V = "?v=23";
       const stage = document.createElement("div"); stage.className = "rc-stage";
       const v = document.createElement("video"); v.className = "rc-video";
       Object.assign(v, { muted: true, loop: true, autoplay: true, playsInline: true, poster: "assets/clock.jpg" + V, src: "assets/clock.mp4" + V });
@@ -72,12 +120,12 @@
   // ---------- шапка раздела: рендер Blender (петля или кадр) и заголовок ----------
   function hero(name, opts = {}) {
     const wrap = document.createElement("div"); wrap.className = "hero-live" + (opts.slim ? " slim" : "");
-    const poster = `hero/${name}.jpg?v=22`;
+    const poster = `hero/${name}.jpg?v=23`;
     let media;
     if (opts.video && !LITE && !reduce) {
       media = document.createElement("video");
-      Object.assign(media, { muted: true, loop: true, playsInline: true, preload: "none", poster, src: `hero/${name}.mp4?v=22` });
-      media.dataset.alt = `hero/${name}.webp?v=22`;
+      Object.assign(media, { muted: true, loop: true, playsInline: true, preload: "none", poster, src: `hero/${name}.mp4?v=23` });
+      media.dataset.alt = `hero/${name}.webp?v=23`;
       media.setAttribute("playsinline", ""); media.setAttribute("muted", "");
       media.addEventListener("error", () => { const im = new Image(); im.src = poster; im.className = "kb"; media.replaceWith(im); });
     } else { media = new Image(); media.src = poster; media.className = "kb"; media.alt = ""; }
@@ -141,5 +189,5 @@
   ["pointerdown", "touchstart", "focus", "pageshow"].forEach((ev) => addEventListener(ev, queueKick, { passive: true }));
   document.addEventListener("visibilitychange", () => { if (!document.hidden) queueKick(); });
 
-  window.OFLive = { decode, RenderClock, hero, reduce, kick };
+  window.OFLive = { decode, Space, RenderClock, hero, reduce, kick };
 })();
