@@ -583,15 +583,13 @@
 
   // сравнение предложений: только то, что прислали исполнители; отметки — лишь когда есть с чем сравнивать
   function compare(offers, r) {
-    const prices = offers.map((o) => o[1]), rates = offers.map((o) => (o[4] ? o[3] : 0));
-    const only = (list, best) => best && list.filter((x) => x === best).length === 1;
-    const lo = Math.min(...prices), hi = Math.max(...rates);
+    const prices = offers.map((o) => o[1]);
+    const lo = Math.min(...prices), one = prices.filter((x) => x === lo).length === 1;
     return h("div", { class: "cmp" }, h("div", { class: "mono" }, offers.length > 1 ? "СРАВНЕНИЕ ПРЕДЛОЖЕНИЙ" : "ПРЕДЛОЖЕНИЕ"),
-      offers.map(([id, price, eta, rate, cnt, done, note]) => h("button", { class: "of", onclick: () => send({ a: "offer", id }, ["ПРЕДЛОЖЕНИЕ", money(price).replace(" ₽", "₽"), "ОТКРЫВАЮ"], [null, "ink", "green"]) },
-        h("div", { class: "of-top" }, h("b", null, money(price)), offers.length > 1 && price === lo && only(prices, lo) ? h("span", { class: "chip green" }, "ниже цена") : null,
-          offers.length > 1 && cnt && rate === hi && only(rates, hi) ? h("span", { class: "chip" }, "выше рейтинг") : null, icon("arrow")),
+      offers.map(([id, price, eta, , , done, note]) => h("button", { class: "of", onclick: () => send({ a: "offer", id }, ["ПРЕДЛОЖЕНИЕ", money(price).replace(" ₽", "₽"), "ОТКРЫВАЮ"], [null, "ink", "green"]) },
+        h("div", { class: "of-top" }, h("b", null, money(price)), offers.length > 1 && price === lo && one ? h("span", { class: "chip green" }, "ниже цена") : null, icon("arrow")),
         h("div", { class: "of-bar" }, h("i", { style: `transform:scaleX(${Math.min(1, price / Math.max(1, r.budget)).toFixed(3)})` })),
-        h("div", { class: "of-sub" }, h("span", null, eta), h("span", null, cnt ? `★ ${rate} · ${cnt} ${plural(cnt, "отзыв", "отзыва", "отзывов")}` : "без отзывов"), h("span", null, `${done} ${plural(done, "сделка", "сделки", "сделок")}`)),
+        h("div", { class: "of-sub" }, h("span", null, eta), done ? h("span", null, `${done} ${plural(done, "сделка", "сделки", "сделок")}`) : null),
         note ? h("div", { class: "of-note" }, note) : null)),
       r.offers > offers.length ? h("div", { class: "wait" }, `Ещё ${r.offers - offers.length} — в чате с ботом.`) : null);
   }
@@ -608,7 +606,7 @@
       OFLive.hero("home", { slim: true }),
       h("div", { class: "panel hud" }, h("div", { class: "timeline" },
         s("1", "Заявка", "Описание и бюджет. Дороже вам не предложат."),
-        s("2", "Чат сделки", "Выбираете предложение — открывается чат. Контакты скрыты с обеих сторон."),
+        s("2", "Чат сделки", "Выбираете предложение — открывается анонимный чат."),
         s("3", "Оплата в гарант", "Криптой: USDT, BTC, ETH, TON, LTC, SOL. Исполнитель этих денег ещё не видит."),
         s("4", "Получение", "Подтверждаете — исполнитель получает выплату. Если что-то не так, решает арбитр."))));
   }
@@ -944,7 +942,7 @@
       h("div", { class: "panel hud three" },
         h("div", { class: "mono amber" }, "ГЛАВНОЕ — В ТРЁХ СТРОКАХ"),
         h("div", { class: "line3" }, h("i", null, "01"), "Вы называете бюджет — дороже вам не предложат."),
-        h("div", { class: "line3" }, h("i", null, "02"), "Исполнитель скрыт за OMNIFIND, оплата — только через гарант."),
+        h("div", { class: "line3" }, h("i", null, "02"), "Оплата — только через гарант."),
         h("div", { class: "line3" }, h("i", null, "03"), "Деньги уходят исполнителю только после вашего «получил».")),
       h("div", { class: "section" }, h("div", { class: "section-head" }, h("span", { class: "mono" }, "ПОЛНОСТЬЮ"), h("span", { class: "mono amber" }, "НАЖМИТЕ НА ПУНКТ")), acc),
       h("div", { class: "actions" }, signed ? h("button", { class: "btn ghost", onclick: () => stack.length ? back() : render("home", null, false) }, "Понятно")
@@ -975,8 +973,8 @@
       h("div", { class: "panel hud" }, h("div", { class: "timeline" },
         s("1", "Заявка", "Пишете, что нужно, и бюджет — своими словами."),
         s("2", "Сигнал", "Заявка уходит исполнителям. Они рассматривают её и присылают цену и срок."),
-        s("3", "Предложения", "Цена, срок, рейтинг. Можно задать вопрос или предложить свою цену."),
-        s("4", "Чат сделки", "Выбираете — бот открывает отдельный чат, контакты скрыты."),
+        s("3", "Предложения", "Цена и срок. Можно задать вопрос или предложить свою цену."),
+        s("4", "Чат сделки", "Выбираете — бот открывает отдельный анонимный чат."),
         s("5", "Оплата", "Исполнитель выставляет счёт, вы платите прямо в чате."),
         s("6", "Гарант", "Деньги ждут, пока вы не подтвердите получение."))),
       h("div", { class: "section" }, h("div", { class: "section-head" }, h("span", { class: "mono" }, "ЧАСТЫЕ ВОПРОСЫ")), acc),
